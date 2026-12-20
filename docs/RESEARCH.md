@@ -1,0 +1,3 @@
+# Проверенные входные данные
+Debian trixie slim, Docker Official Image, debuerreotype/docker-debian-artifacts c6456e3451089a15330de6fa33c75d47fa1ef247, 30284291 байт. Ubuntu Base 24.04.5, 29936675 байт. URL и SHA-256 в app/Images.java. Оба содержат ELF64 AArch64 usr/bin/dash и абсолютные симлинки. Не распаковывать обычным tar в каталог приложения без контроля путей и ссылок.
+Дальнейшая проверка по [GSI](https://source.android.com/docs/core/tests/vts/gsi), [VINTF](https://source.android.com/docs/core/architecture/vintf) и [AVF](https://source.android.com/docs/core/virtualization). Treble сам по себе не подтверждает совместимость HAL или возможность второй Android-сессии. Обзор остальных upstream и issues не завершён.
