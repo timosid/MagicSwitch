@@ -1,0 +1,19 @@
+Debian ARM64 entries: 3268
+POSIX_PASS Debian 13 slim 3268
+POSIX_PASS Ubuntu Base 24.04.5 3413
+MAGIC_READY
+bash-5.2# set -e
+bash-5.2# test "$(uname -m)" = aarch64
+bash-5.2# test "$(dpkg --print-architecture)" = arm64
+bash-5.2# . /etc/os-release
+bash-5.2# test "$ID" = debian && test "$VERSION_ID" = 13 || exit 1
+bash-5.2# echo "$PRETTY_NAME"
+Debian GNU/Linux 13 (trixie)
+bash-5.2# uname -a
+Linux (none) 6.12.117+deb13-arm64 #1 SMP Debian 6.12.117-1 (2026-11-12) aarch64 GNU/Linux
+bash-5.2# dpkg --print-architecture
+arm64
+bash-5.2# /bin/dash -c 'echo $((6*7))' > /tmp/answer
+bash-5.2# test "$(cat /tmp/answer)" = 42
+bash-5.2# echo "CLI_PASS_$(cat /tmp/answer)"
+CLI_PASS_42

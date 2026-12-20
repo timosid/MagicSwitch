@@ -6,7 +6,7 @@ $a="$sdk/platforms/android-35/android.jar"
 function RunTool($tool){ & $tool @args; if($LASTEXITCODE){throw $tool} }
 $dir="out/"+[guid]::NewGuid()
 New-Item -Type Directory "$dir/classes" | Out-Null
-RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/Images.java
+RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/Images.java app/Rootfs.java
 RunTool jar cf "$dir/code.jar" -C "$dir/classes" .
 RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/code.jar"
 RunTool "$b/aapt2.exe" link -I $a --manifest app/AndroidManifest.xml -o "$dir/base.apk"

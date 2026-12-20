@@ -1,0 +1,23 @@
+15
+x86_64
+Performing Incremental Install
+Performing Streamed Install
+Success
+Performing Incremental Install
+Performing Streamed Install
+Success
+ACTIVITY_PASS API 35 x86_64
+IMPORT_PASS
+Распаковка · 1000
+Распаковка · 2000
+Распаковка · 3000
+ROOTFS_PASS 3268
+ANDROID_PASS
+
+Starting: Intent { cmp=org.magicswitch/.Main }
+Status: ok
+LaunchState: COLD
+Activity: org.magicswitch/.Main
+TotalTime: 21562
+WaitTime: 25034
+Complete

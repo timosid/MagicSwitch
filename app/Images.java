@@ -11,12 +11,14 @@ class Images {
  interface Event {void show(String s);}
  static void store(File dir,InputStream in,Event event)throws Exception{
   File tmp=new File(dir,"incoming.part");
+  if(dir.getUsableSpace()<150000000)throw new IOException("Space");
+  if(!tmp.createNewFile())throw new IOException("Staging file exists");
   try{
-   if(dir.getUsableSpace()<150000000)throw new IOException("Space");
    MessageDigest sha=MessageDigest.getInstance("SHA-256");
    try(FileOutputStream out=new FileOutputStream(tmp)){
     byte[] buf=new byte[65536];int total=0,last=0;
     for(int n;(n=in.read(buf))!=-1;){
+     if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
      if((total+=n)>32000000)throw new IOException("Size");
      if(total-last>=1048576){event.show(State.DOWNLOADING+" · "+total/1048576+" MiB");last=total;}
      sha.update(buf,0,n);out.write(buf,0,n);
