@@ -62,7 +62,7 @@ public final class Desktop extends Activity {
         toggle=button("Запустить",()->{
             if(current!=null){current.stop();return;}
             AlertDialog.Builder dialog=new AlertDialog.Builder(this);
-            if(xfce)dialog.setNeutralButton("Окно + HTTPS",(d,w)->{
+            if(xfce)dialog.setNeutralButton("GPU + TCP",(d,w)->{
                 if(!android.provider.Settings.canDrawOverlays(this)){
                     startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
                     return;
@@ -71,7 +71,7 @@ public final class Desktop extends Activity {
                 finish();
             });
             dialog.setTitle(xfce?"Открыть XFCE в Debian?":"Открыть Weston?")
-            .setMessage(xfce?"Записываемый Debian UID 0. PID общие. «Запустить» без сети. «Окно + HTTPS» разрешает внешний TCP 443 через прокси, проверку deb.debian.org и вывод поверх приложений. Сначала установите пакеты через APT. Остановка прерывает приложения.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
+            .setMessage(xfce?"Записываемый Debian UID 0. PID общие. «Запустить» без сети. «GPU + TCP» разрешает внешний TCP через SOCKS5 и HTTPS, проверку deb.debian.org и вывод поверх приложений. Сначала установите пакеты через APT. Остановка прерывает приложения.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
             .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->startDesktop()).show();
         });
         try{

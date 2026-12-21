@@ -1,3 +1,14 @@
+## 0.6.4
+
+Сборка Local через scripts/build-local.ps1 как для 0.6.3. Проверка через python tests/local_apk.py out/MagicSwitch-Local-0.6.4.apk. Диагностический native/kms.c собирается отдельно clang из NDK с --target=aarch64-linux-android29. Не включайте native/kms-vm.c в APK.
+
+Для отдельного теста прямого дисплея после подготовки ARM64 QEMU и сборки MagicSwitch.apk нужны модули того же ядра Debian. В PowerShell из корня проекта
+
+    curl.exe -fSL "https://deb.debian.org/debian/pool/main/l/linux/linux-image-6.12.117+deb13-arm64-unsigned_6.12.117-1_arm64.deb" -o .local/display64.deb
+    python scripts/gui-test.py --kms
+
+scripts/kms.py сверяет SHA-256 архива с cc5be026b4113d670d4355f719b7a0103297a36e59717e45a89d0fbd985af041 из индекса Debian trixie arm64. При удалении версии с зеркала нужен тот же архив из Debian Snapshot. Не смешивайте версии модулей и ядра.
+
 ## 0.6.3
 
 Сборка как для 0.6.2 через scripts/build-local.ps1. Проверка подписанного файла через python tests/local_apk.py out/MagicSwitch-Local-0.6.3.apk. scripts/embed-desktop.py включает graphics/bridge.py. Для исполнения моста в Debian нужен python3.

@@ -87,24 +87,45 @@ final class Tunnel implements AutoCloseable {
         public void run(){
             Thread reader=null;
             try{
-                StringBuilder req=new StringBuilder();
-                byte[] b=next();
-                int pos=0;
-                for(;;){
-                    if(pos==b.length){b=next();pos=0;}
-                    req.append((char)(b[pos++]&255));
-                    int len=req.length();
-                    if(len>8192)throw new IOException("header");
-                    if(len>=4&&req.substring(len-4).equals("\r\n\r\n"))break;
+                class Stream extends InputStream{
+                    byte[] data=new byte[0];
+                    int pos;
+                    public int read()throws IOException{
+                        if(pos==data.length){
+                            try{data=next();pos=0;}catch(Exception e){throw new EOFException();}
+                        }
+                        return data[pos++]&255;
+                    }
                 }
-                String host=Endpoint.host(req.toString().split("\r\n")[0]);
+                Stream stream=new Stream();
+                DataInputStream request=new DataInputStream(stream);
+                int first=request.readUnsignedByte();
+                Endpoint.Destination target;
+                if(first==5){
+                    target=Endpoint.socks(request,new OutputStream(){
+                        public void write(int val)throws IOException{send(id,new byte[]{(byte)val},1);}
+                        public void write(byte[] data)throws IOException{send(id,data,data.length);}
+                    });
+                }else{
+                    StringBuilder req=new StringBuilder().append((char)first);
+                    for(;;){
+                        req.append((char)request.readUnsignedByte());
+                        int len=req.length();
+                        if(len>8192)throw new IOException("header");
+                        if(len>=4&&req.substring(len-4).equals("\r\n\r\n"))break;
+                    }
+                    target=new Endpoint.Destination(Endpoint.host(req.toString().split("\r\n")[0]),443);
+                }
+                byte[] b=stream.data;
+                int pos=stream.pos;
+                String host=target.host;
                 InetAddress ip=null;
                 for(InetAddress a:InetAddress.getAllByName(host))if(Endpoint.allowed(a)){ip=a;break;}
                 if(ip==null||stopped||NetworkInterface.getByInetAddress(ip)!=null)return;
-                remote.connect(new InetSocketAddress(ip,443),8000);
+                remote.connect(new InetSocketAddress(ip,target.port),8000);
                 remote.setSoTimeout(25000);
                 connections.incrementAndGet();
-                byte[] ok="HTTP/1.1 200 Connection Established\r\n\r\n".getBytes("US-ASCII");
+                byte[] ok=first==5?new byte[]{5,0,0,1,0,0,0,0,0,0}:"HTTP/1.1 200 Connection Established\r\n\r\n".getBytes("US-ASCII");
                 send(id,ok,ok.length);
                 reader=new Thread(()->{
                     byte[] data=new byte[16384];

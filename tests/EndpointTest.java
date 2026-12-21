@@ -14,6 +14,15 @@ public class EndpointTest {
             "CONNECT name@x.org:443 HTTP/1.1","CONNECT [::1]:443 HTTP/1.1"})
             try{Endpoint.host(line);throw new AssertionError(line);}catch(IOException ok){}
         if(!Endpoint.host("CONNECT deb.debian.org:443 HTTP/1.0").equals("deb.debian.org"))throw new AssertionError();
+        byte[] socks={1,0,5,1,0,3,5,97,46,99,111,109,0,80};
+        ByteArrayOutputStream replies=new ByteArrayOutputStream();
+        Endpoint.Destination target=Endpoint.socks(new DataInputStream(new ByteArrayInputStream(socks)),replies);
+        if(!target.host.equals("a.com")||target.port!=80||replies.size()!=2)throw new AssertionError();
+        for(int index:new int[]{1,3,5,13}){
+            byte[] bad=socks.clone();bad[index]=(byte)(index==13?0:4);
+            try{Endpoint.socks(new DataInputStream(new ByteArrayInputStream(bad)),replies);throw new AssertionError(index);}
+            catch(IOException expected){}
+        }
         System.out.println("ENDPOINT_POLICY_PASS");
     }
 }

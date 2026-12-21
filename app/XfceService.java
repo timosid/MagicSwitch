@@ -15,13 +15,14 @@ public final class XfceService extends Service {
     final ArrayBlockingQueue<byte[]> input=new ArrayBlockingQueue<>(128);
     final Rect viewport=new Rect();
     WindowManager windows;
-    LinearLayout root;
+    FrameLayout root;
     SurfaceView screen;
     TextView label;
     int width;
     volatile boolean stopped,ready;
     volatile java.lang.Process process;
     volatile Tunnel tunnel;
+    volatile int epoch;
     boolean pressed;
     boolean registered;
     final android.content.BroadcastReceiver screenOff=new android.content.BroadcastReceiver(){
@@ -44,8 +45,7 @@ public final class XfceService extends Service {
             registerReceiver(screenOff,new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
             registered=true;
             windows=getSystemService(WindowManager.class);
-            root=new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
+            root=new FrameLayout(this);
             root.setBackgroundColor(Color.BLACK);
             LinearLayout bar=new LinearLayout(this);
             label=new TextView(this);
@@ -56,14 +56,43 @@ public final class XfceService extends Service {
             stop.setText("Стоп");
             stop.setOnClickListener(v->stopSelf());
             bar.addView(stop);
-            root.addView(bar);
+
             screen=new SurfaceView(this);
+            screen.getHolder().addCallback(new SurfaceHolder.Callback(){
+                public void surfaceCreated(SurfaceHolder h){epoch++;}
+                public void surfaceChanged(SurfaceHolder h,int format,int w,int height){}
+                public void surfaceDestroyed(SurfaceHolder h){}
+            });
             screen.setOnTouchListener((v,e)->touch(e));
-            root.addView(screen,new LinearLayout.LayoutParams(-1,0,1));
+            root.addView(screen,new FrameLayout.LayoutParams(-1,-1));
+            root.addView(bar,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+            Button full=new Button(this);
+            full.setText("⛶");
+            full.setContentDescription("XFCE / Панель управления");
+            full.setMinimumWidth(0);full.setMinWidth(0);full.setAlpha(.65f);
+            int side=(int)(48*getResources().getDisplayMetrics().density);
+            root.addView(full,new FrameLayout.LayoutParams(side,side,Gravity.END|Gravity.CENTER_VERTICAL));
+            full.setOnClickListener(v->{
+                boolean hide=bar.getVisibility()==View.VISIBLE;
+                bar.setVisibility(hide?View.GONE:View.VISIBLE);
+                FrameLayout.LayoutParams layout=(FrameLayout.LayoutParams)screen.getLayoutParams();
+                layout.topMargin=hide?bar.getPaddingTop():bar.getMeasuredHeight();
+                layout.bottomMargin=hide?bar.getPaddingTop()/2:0;
+                screen.setLayoutParams(layout);
+            });
+            bar.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(v.getVisibility()!=View.VISIBLE||b==t)return;
+                FrameLayout.LayoutParams layout=(FrameLayout.LayoutParams)screen.getLayoutParams();
+                if(layout.topMargin!=b-t){layout.topMargin=b-t;screen.setLayoutParams(layout);}
+            });
             WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.OPAQUE);
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.OPAQUE);
             p.screenOrientation=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            if(Build.VERSION.SDK_INT>=30)p.setFitInsetsTypes(0);
+            p.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            bar.setBackgroundColor(Color.BLACK);
+            bar.setPadding(0,(int)(32*getResources().getDisplayMetrics().density),0,0);
             windows.addView(root,p);
             ui.postDelayed(()->{if(!ready)stopSelf();},60000);
             new Thread(this::run,"xfce-service").start();
@@ -86,7 +115,7 @@ public final class XfceService extends Service {
         return true;
     }
     void run(){
-        try{
+        try(GpuDisplay gpu=new GpuDisplay(width)){
             if(getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)<20||
                 getSystemService(PowerManager.class).getCurrentThermalStatus()>=3)throw new IOException("battery/thermal");
             String lib=getApplicationInfo().nativeLibraryDir;
@@ -97,10 +126,7 @@ public final class XfceService extends Service {
                 .redirectErrorStream(true).start();
             DataInputStream in=new DataInputStream(new BufferedInputStream(process.getInputStream(),65536));
             OutputStream out=process.getOutputStream();
-            Bitmap bmp=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);
             byte[] raw=new byte[width*480*4];
-            IntBuffer source=ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
-            int[] pixels=new int[width*480];
             int frames=0;
             while(!stopped){
                 StringBuilder line=new StringBuilder();
@@ -114,26 +140,16 @@ public final class XfceService extends Service {
                 }
                 int serial=Integer.parseInt(line.substring(6));
                 in.readFully(raw);
-                source.rewind();source.get(pixels);
-                for(int i=0;i<pixels.length;i++)pixels[i]|=0xff000000;
-                bmp.setPixels(pixels,0,width,0,0,width,480);
-                SurfaceHolder holder=screen.getHolder();
-                if(holder.getSurface().isValid()){
-                    Canvas c=holder.lockHardwareCanvas();
-                    if(c!=null)try{
-                        int w=Math.min(c.getWidth(),c.getHeight()*width/480),h=w*480/width;
-                        int x=(c.getWidth()-w)/2,y=(c.getHeight()-h)/2;
-                        c.drawColor(Color.BLACK);
-                        synchronized(viewport){viewport.set(x,y,x+w,y+h);c.drawBitmap(bmp,null,viewport,null);}
-                    }finally{holder.unlockCanvasAndPost(c);}
-                    if(c!=null){
-                        ready=true;
-                        int count=++frames;
-                        if(count%5==1){
-                            Tunnel proxy=tunnel;
-                            String net=proxy==null||proxy.stopped?"offline":"TCP 443 × "+proxy.connections.get();
-                            ui.post(()->label.setText(" XFCE · "+net+" · "+count+" / "+serial));
-                        }
+                Surface surface=screen.getHolder().getSurface();
+                if(surface.isValid()){
+                    gpu.present(surface,raw,viewport,epoch);
+                    ready=true;
+                    int count=++frames;
+                    if(count%5==1){
+                        Tunnel proxy=tunnel;
+                        String net=proxy==null||proxy.stopped?"offline":"TCP × "+proxy.connections.get();
+                        String info=" "+gpu.renderer+" · "+net+" · "+count+" / "+serial;
+                        ui.post(()->label.setText(info));
                     }
                 }
                 byte[] e=input.poll(120,TimeUnit.MILLISECONDS);

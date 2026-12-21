@@ -1,3 +1,7 @@
+## [MagicSwitch Local 0.6.4](docs/DISPLAY064.md) · [Релиз](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.4)
+
+Прямой DRM/KMS на стенде virtio-gpu. На HONOR доступен вывод через Android EGL и HWC. В сетевом режиме добавлен SOCKS5.
+
 ## [MagicSwitch Local 0.6.3](docs/XFCE063.md) · [Релиз](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.3)
 
 XFCE в отдельном окне службы Android с HTTPS-прокси. Прежний режим без сети сохранён.
