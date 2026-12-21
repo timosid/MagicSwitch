@@ -1,0 +1,68 @@
+/* A deliberately small Linux shell profile. Default-deny on both Android ABIs. */
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
+#include <sys/syscall.h>
+
+#define ALLOW(call) BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_##call,0,1), BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW)
+#define DENY(e) BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ERRNO|(e))
+#ifdef __aarch64__
+#define ARCH AUDIT_ARCH_AARCH64
+#else
+#define ARCH AUDIT_ARCH_X86_64
+#endif
+
+static int restrict_calls(void) {
+    struct sock_filter filter[] = {
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,arch)),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,ARCH,1,0),
+        BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_KILL_PROCESS),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,nr)),
+        // No changes of group, namespace, credentials, no tracer, host IPC or networking.
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_clone,0,4),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
+        BPF_JUMP(BPF_JMP|BPF_JSET|BPF_K,CLONE_PARENT|CLONE_NEWNS|CLONE_NEWUSER|
+            CLONE_NEWNET|CLONE_NEWPID|CLONE_NEWUTS|CLONE_NEWIPC|CLONE_NEWCGROUP,0,1),
+        DENY(EPERM), BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW),
+        ALLOW(read),ALLOW(write),ALLOW(readv),ALLOW(writev),ALLOW(close),ALLOW(pread64),
+        ALLOW(pwrite64),ALLOW(lseek),ALLOW(openat),ALLOW(newfstatat),ALLOW(fstat),
+        ALLOW(readlinkat),ALLOW(faccessat),ALLOW(fcntl),ALLOW(fsync),ALLOW(fdatasync),
+        ALLOW(getdents64),ALLOW(statfs),ALLOW(fstatfs),ALLOW(chdir),ALLOW(fchdir),
+        ALLOW(getcwd),ALLOW(dup),ALLOW(dup3),ALLOW(pipe2),ALLOW(ppoll),ALLOW(pselect6),
+        ALLOW(unlinkat),ALLOW(mkdirat),ALLOW(renameat),ALLOW(ftruncate),ALLOW(umask),
+        ALLOW(getpid),ALLOW(getppid),ALLOW(gettid),ALLOW(getuid),ALLOW(geteuid),
+        ALLOW(getgid),ALLOW(getegid),ALLOW(getgroups),ALLOW(getpgid),ALLOW(getsid),
+        ALLOW(mmap),ALLOW(mprotect),ALLOW(mremap),ALLOW(munmap),ALLOW(madvise),ALLOW(brk),
+        ALLOW(sched_getaffinity),ALLOW(sched_yield),ALLOW(futex),ALLOW(set_tid_address),
+        ALLOW(set_robust_list),ALLOW(getrandom),ALLOW(gettimeofday),ALLOW(clock_gettime),
+        ALLOW(clock_getres),ALLOW(clock_nanosleep),ALLOW(nanosleep),ALLOW(times),
+        ALLOW(getrusage),ALLOW(sysinfo),ALLOW(uname),ALLOW(getrlimit),ALLOW(getitimer),
+        ALLOW(setitimer),ALLOW(rt_sigaction),ALLOW(rt_sigprocmask),ALLOW(rt_sigreturn),
+        ALLOW(rt_sigsuspend),ALLOW(rt_sigpending),ALLOW(sigaltstack),ALLOW(rt_sigtimedwait),
+        ALLOW(exit),ALLOW(exit_group),ALLOW(wait4),ALLOW(waitid),ALLOW(execve),
+        ALLOW(eventfd2),ALLOW(epoll_create1),ALLOW(epoll_ctl),ALLOW(epoll_pwait),
+        ALLOW(restart_syscall),ALLOW(membarrier),
+#ifdef __NR_rseq
+        ALLOW(rseq),
+#endif
+#ifdef __NR_statx
+        ALLOW(statx),
+#endif
+#ifdef __NR_faccessat2
+        ALLOW(faccessat2),
+#endif
+#ifdef __x86_64__
+        ALLOW(arch_prctl),ALLOW(readlink),ALLOW(access),ALLOW(open),ALLOW(stat),ALLOW(lstat),
+        ALLOW(poll),ALLOW(select),ALLOW(dup2),ALLOW(pipe),ALLOW(fork),ALLOW(vfork),ALLOW(getpgrp),
+        ALLOW(time),ALLOW(unlink),ALLOW(mkdir),ALLOW(rmdir),ALLOW(rename),ALLOW(epoll_wait),
+#endif
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_prlimit64,0,3),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,0,0,1),
+        BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW),
+        DENY(ENOSYS)
+    };
+    struct sock_fprog prog = {(unsigned short)(sizeof(filter)/sizeof(filter[0])),filter};
+    return prctl(PR_SET_SECCOMP,SECCOMP_MODE_FILTER,&prog,0,0);
+}

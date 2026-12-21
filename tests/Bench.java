@@ -8,7 +8,7 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 public class Bench implements Rootfs.Sink {
     final OutputStream out;
     final Map<String,Integer> files=new HashMap<>();
-    int seq=1;
+    int seq=1,uid=0;
     Bench(OutputStream output){out=output;}
     void number(int n)throws IOException{
         for(int shift=28;shift>=0;shift-=4) out.write(Character.forDigit((n>>>shift)&15,16));
@@ -17,7 +17,7 @@ public class Bench implements Rootfs.Sink {
     void add(String path,int ino,int mode,int links,byte[] data)throws IOException{
         byte[] name=path.getBytes(US_ASCII);
         out.write("070701".getBytes(US_ASCII));
-        for(int n:new int[]{ino,mode,0,0,links,0,data.length,0,0,0,0,name.length+1,0})number(n);
+        for(int n:new int[]{ino,mode,uid,uid,links,0,data.length,0,0,0,0,name.length+1,0})number(n);
         out.write(name);out.write(0);pad(111+name.length);
         out.write(data);pad(data.length);
     }

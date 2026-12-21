@@ -1,0 +1,22 @@
+MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp
+/bin/dash: 0: can't access tty; job control turned off
+debian$ test ! -e /data && test ! -e /dev/block && test ! -e /proc/self || exit 21
+debian$ if (echo 1 >/etc/ms-test) 2>/tmp/errors; then exit 22; fi
+debian$ if (kill -0 $$) 2>/tmp/errors; then exit 23; fi
+debian$ echo RESTRICTIONS_OK
+RESTRICTIONS_OK
+debian$ set -e
+debian$ test "$(uname -m)" = aarch64
+debian$ test "$(dpkg --print-architecture)" = arm64
+debian$ . /etc/os-release
+debian$ test "$ID" = debian && test "$VERSION_ID" = 13 || exit 1
+debian$ echo "$PRETTY_NAME"
+Debian GNU/Linux 13 (trixie)
+debian$ uname -a
+Linux debian 6.12.117+deb13-arm64 #1 SMP Debian 6.12.117-1 (2026-11-12) aarch64 GNU/Linux
+debian$ dpkg --print-architecture
+arm64
+debian$ /bin/dash -c 'echo $((6*7))' > /tmp/answer
+debian$ test "$(cat /tmp/answer)" = 42
+debian$ echo "CLI_PASS_$(cat /tmp/answer)"
+CLI_PASS_42

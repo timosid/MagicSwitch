@@ -1,0 +1,21 @@
+TERMINAL_OPEN
+SHELL_READY
+Ожидание помощника AVD…
+MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp
+/bin/dash: 0: can't access tty; job control turned off
+debian$ MS_SHELL_READY
+debian$ . /etc/os-release; echo OS=$ID-$VERSION_ID; echo 42 > /tmp/answer; read x < /tmp/answer; echo RESULT=$x
+OS=debian-13
+RESULT=42
+debian$ if test ! -e /data && test ! -e /proc/self && test ! -e /dev/block; then echo ISOLATION_$x; fi
+ISOLATION_42
+debian$ /ms-translate /usr/bin/dpkg --print-architecture
+arm64
+/ms-translate /usr/bin/uname -m
+debian$ aarch64
+debian$ if (echo hi > /etc/ms-test) 2>/tmp/errors; then echo BAD; else echo RO_$x; fi
+RO_42
+debian$
+TERMINAL_PASS
+
+NO_GUEST_PROCESS

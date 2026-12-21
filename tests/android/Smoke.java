@@ -25,6 +25,8 @@ public class Smoke extends Instrumentation {
             JSONObject report=new JSONObject(main.json);
             check(report.getString("Android").equals("15") && main.txt.contains("Available MiB"),"probe");
             check(report.getLong("RAM MiB")>0 && report.has("Linux CLI"),"matrix");
+            check(report.getString("GSI runtime").equals("UNSUPPORTED") &&
+                  report.getString("iOS hardware bridge").equals("UNSUPPORTED"),"guest matrix");
             report("ACTIVITY_PASS API 35 "+Build.SUPPORTED_ABIS[0]);
             Path scratch=Files.createTempDirectory(getTargetContext().getFilesDir().toPath(),"smoke-");
             File dir=scratch.toFile();
