@@ -1,3 +1,7 @@
+## 0.6.3
+
+scripts/test.ps1 включает EndpointTest. На ALI-NX1 с временным su и отдельным разрешением пользователя проверены обновление APK, «Окно + HTTPS», HTTP 200 в /tmp/https-test внутри гостя, различные ссылки ns/net хоста и Weston, пустая таблица IPv4 route, CapEff 0, NoNewPrivs 1, Seccomp 2 и SELinux Enforcing. После Home на экране оставался XFCE, показания дошли до кадра 96 и события 2. После «Стоп» Weston, Xwayland, xfdesktop и Python завершились. Разрешение возвращено в default. В автономном режиме повторно получены кадры XFCE без TCP-слушателя. Остановка выключением дисплея, длительные нагрузки, браузеры и VPN отдельно не проверены. JSON и снимки остаются вне Git.
+
 ## 0.6.2
 
 После scripts/build-local.ps1 и build.ps1 выполнить python scripts/gui-test.py и затем python scripts/gui-test.py --wide. Оба используют один initrd последовательно. Требуются четыре события и изменение текста. В широком тесте применён out/desktop.so в минимальном Weston, без XFCE.

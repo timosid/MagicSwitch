@@ -1,3 +1,7 @@
+## 0.6.3
+
+Сборка как для 0.6.2 через scripts/build-local.ps1. Проверка подписанного файла через python tests/local_apk.py out/MagicSwitch-Local-0.6.3.apk. scripts/embed-desktop.py включает graphics/bridge.py. Для исполнения моста в Debian нужен python3.
+
 ## Local 0.6.2
 
 Сборка как для 0.6.1. Проверка через python tests/local_apk.py out/MagicSwitch-Local-0.6.2.apk.

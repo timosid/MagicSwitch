@@ -1,3 +1,7 @@
+## [MagicSwitch Local 0.6.3](docs/XFCE063.md) · [Релиз](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.3)
+
+XFCE в отдельном окне службы Android с HTTPS-прокси. Прежний режим без сети сохранён.
+
 ## MagicSwitch Local 0.6.2 · ARM64
 
 В XFCE добавлены альбомная ориентация и кнопка ⛶ справа для скрытия и возврата панели. Ширина выбирается при открытии экрана в диапазоне 800–1080 при высоте 480. Для вывода используется Android Hardware Canvas. В Debian остаётся Pixman. Сеанс зависит от Activity, MagicOS продолжает работу.

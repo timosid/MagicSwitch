@@ -66,10 +66,42 @@ static void prepare_admin(int storage,uid_t uid){
     close(stage);CHECK(rmdir(path));
 #endif
 }
+#ifdef MS_DESKTOP
+// Authenticate the application endpoint before creating the private network.
+static void network(uid_t uid){
+    const char *name=getenv("MS_PROXY");
+    online=name!=NULL;
+    int control=-1;
+    if(online){
+        struct sockaddr_un a={.sun_family=AF_UNIX};
+        size_t n=strlen(name);
+        REQUIRE(n>0 && n<sizeof(a.sun_path)-1);
+        memcpy(a.sun_path+1,name,n);
+        CHECK(control=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0));
+        CHECK(connect(control,(void*)&a,offsetof(struct sockaddr_un,sun_path)+1+n));
+        struct ucred peer;
+        socklen_t len=sizeof(peer);
+        CHECK(getsockopt(control,SOL_SOCKET,SO_PEERCRED,&peer,&len));
+        REQUIRE(peer.uid==uid);
+    }
+    CHECK(unshare(CLONE_NEWNS|CLONE_NEWUTS|CLONE_NEWNET));
+    if(!online)return;
+    int fd=socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0);
+    CHECK(fd);
+    struct ifreq link={.ifr_name="lo"};
+    CHECK(ioctl(fd,SIOCGIFFLAGS,&link));
+    link.ifr_flags|=IFF_UP;
+    CHECK(ioctl(fd,SIOCSIFFLAGS,&link));
+    close(fd);
+    // A connected byte stream only. No listener or host directory enters Debian.
+    CHECK(dup2(control,2));
+    close(control);
+}
+#endif
 static void guest(uid_t uid,pid_t parent){
     (void)uid;
 #ifdef MS_DESKTOP
-    CHECK(unshare(CLONE_NEWNS|CLONE_NEWUTS|CLONE_NEWNET));
+    network(uid);
 #else
     CHECK(unshare(CLONE_NEWNS|CLONE_NEWUTS));
 #endif
@@ -97,6 +129,7 @@ static void guest(uid_t uid,pid_t parent){
     CHECK(mount("tmpfs",".","tmpfs",MS_NODEV|MS_NOSUID,"size=8m,mode=0755"));
     CHECK(fchdir(directory(top,"run",0)));
     bundle("surface.so",module_bytes,sizeof(module_bytes));
+    bundle("bridge.py",bridge_bytes,sizeof(bridge_bytes));
     bundle("desktop.sh",script_bytes,sizeof(script_bytes));
 #endif
     umask(0022);
@@ -120,14 +153,15 @@ static void guest(uid_t uid,pid_t parent){
     REQUIRE(!getuid()&&!geteuid()&&!getgid()&&!getgroups(0,NULL));
     CHECK(restrict_calls());
 #ifdef MS_DESKTOP
-    REQUIRE(socket(AF_INET,SOCK_STREAM,0)<0&&errno==ENOSYS);
+    if(!online)REQUIRE(socket(AF_INET,SOCK_STREAM,0)<0&&errno==ENOSYS);
+    REQUIRE(socket(AF_INET,SOCK_DGRAM,0)<0&&errno==ENOSYS);
     const char *requested=getenv("MS_WIDTH");
     long width=requested?strtol(requested,NULL,10):800;
     REQUIRE(width>=800 && width<=1080 && width%4==0);
     char mode[32];
     snprintf(mode,sizeof(mode),"MS_WIDTH=%ld",width);
     char *args[]={"/bin/dash","/run/desktop.sh",NULL};
-    char *env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","HOME=/root","LANG=C.UTF-8","USER=root","LOGNAME=root",mode,NULL};
+    char *env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","HOME=/root","LANG=C.UTF-8","USER=root","LOGNAME=root",mode,online?"MS_NET=1":NULL,NULL};
 #else
     REQUIRE(socket(AF_UNIX,SOCK_STREAM,0)<0&&errno==EAFNOSUPPORT);
     REQUIRE(kill(getpid(),0)<0&&errno==ENOSYS);

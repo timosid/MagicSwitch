@@ -55,10 +55,23 @@ static int restrict_calls(void) {
         ALLOW(setuid),ALLOW(setgid),ALLOW(setresgid),ALLOW(linkat),ALLOW(symlinkat),ALLOW(utimensat),ALLOW(renameat2),ALLOW(getxattr),ALLOW(lgetxattr),ALLOW(fgetxattr),ALLOW(close_range),ALLOW(capget),ALLOW(sendfile),ALLOW(copy_file_range),ALLOW(getitimer),ALLOW(getpriority),ALLOW(getcpu),
 #endif
 #ifdef MS_GRAPHICS
+#ifdef MS_DESKTOP
+        // Only inside an isolated namespace with lo as the sole interface.
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socket,0,9),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
+        TTY(AF_UNIX),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,(unsigned)(online?AF_INET:AF_UNIX),0,3),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[1])),
+        BPF_STMT(BPF_ALU|BPF_AND|BPF_K,15),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,SOCK_STREAM,1,0),
+        DENY(ENOSYS),
+        BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW),
+#else
         // Filesystem socket names live under chroot, abstract names in the private network namespace.
         BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socket,0,4),
         BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
         TTY(AF_UNIX),DENY(ENOSYS),
+#endif
         BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socketpair,0,4),
         BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
         TTY(AF_UNIX),DENY(ENOSYS),

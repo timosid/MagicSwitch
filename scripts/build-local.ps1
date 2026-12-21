@@ -7,7 +7,7 @@ $a="$sdk/platforms/android-35/android.jar"
 function RunTool($tool){ & $tool @args; if($LASTEXITCODE){throw $tool} }
 $dir="out/"+[guid]::NewGuid()
 New-Item -Type Directory "$dir/classes" | Out-Null
-RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/RuntimeProfile.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/GuiTree.java app/Payload.java
+RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/RuntimeProfile.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/XfceService.java app/Tunnel.java app/Endpoint.java app/GuiTree.java app/Payload.java
 RunTool jar cf "$dir/code.jar" -C "$dir/classes" .
 RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/code.jar"
 RunTool "$b/aapt2.exe" link -A app/lab/assets -I $a --manifest app/local/AndroidManifest.xml -o "$dir/base.apk"
@@ -24,7 +24,7 @@ foreach($name in 'guest','gui','admin','desktop'){
     RunTool "$ndk/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe" --target=aarch64-linux-android29 -Iout -std=c17 -O2 -Wall -Wextra -Werror -fPIE -pie "-Wl,-z,max-page-size=16384,-z,now,-z,relro" @flags $source -o "$lib/libms$name.so"
 }
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir lib
-$apk="out/MagicSwitch-Local-0.6.2.apk"
+$apk="out/MagicSwitch-Local-0.6.3.apk"
 RunTool "$b/zipalign.exe" -P 16 -f 4 "$dir/base.apk" "$dir/aligned.apk"
 if($Sign){
     if(!$env:MS_SESSION_KEY -or !$env:MS_SESSION_PASSWORD){throw "Missing signing key or password"}

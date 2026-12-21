@@ -61,8 +61,17 @@ public final class Desktop extends Activity {
         bar.addView(button("↵",()->key(28)));page.addView(bar);
         toggle=button("Запустить",()->{
             if(current!=null){current.stop();return;}
-            new AlertDialog.Builder(this).setTitle(xfce?"Открыть XFCE в Debian?":"Открыть Weston?")
-            .setMessage(xfce?"Записываемый Debian UID 0. Сеть выключена, PID общие. Сначала установите пакеты через APT. Остановка прерывает приложения.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
+            AlertDialog.Builder dialog=new AlertDialog.Builder(this);
+            if(xfce)dialog.setNeutralButton("Окно + HTTPS",(d,w)->{
+                if(!android.provider.Settings.canDrawOverlays(this)){
+                    startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+                    return;
+                }
+                startForegroundService(new android.content.Intent().setClassName(this,"org.magicswitch.XfceService").putExtra("width",W));
+                finish();
+            });
+            dialog.setTitle(xfce?"Открыть XFCE в Debian?":"Открыть Weston?")
+            .setMessage(xfce?"Записываемый Debian UID 0. PID общие. «Запустить» без сети. «Окно + HTTPS» разрешает внешний TCP 443 через прокси, проверку deb.debian.org и вывод поверх приложений. Сначала установите пакеты через APT. Остановка прерывает приложения.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
             .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->startDesktop()).show();
         });
         try{
@@ -205,7 +214,7 @@ public final class Desktop extends Activity {
                     String lib=getApplicationInfo().nativeLibraryDir;
                     if(!lib.matches("/data/app/[a-zA-Z0-9_./=+~-]+"))throw new IOException("Путь к помощнику");
                     note("Ожидание разрешения su…");
-                    launcher=new ProcessBuilder("su","-c","exec "+(xfce?"env MS_WIDTH="+W+" ":"")+lib+(xfce?"/libmsdesktop.so":"/libmsgui.so")).redirectErrorStream(true).start();
+                    launcher=new ProcessBuilder("su","-c",(xfce?"export MS_WIDTH="+W+" && ":"")+"exec "+lib+(xfce?"/libmsdesktop.so":"/libmsgui.so")).redirectErrorStream(true).start();
                     from=launcher.getInputStream();to=launcher.getOutputStream();
                 }
                 if(cancelled)return;
