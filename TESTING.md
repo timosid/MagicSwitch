@@ -1,5 +1,7 @@
 # Тестирование
 
+0.5.5-dev. После ./scripts/build-session.ps1 -Sign выполните ./scripts/session-test.ps1 -Apk out/MagicSwitch-SessionLab-0.5.5-dev.apk. Для повторов с тем же initramfs используйте python scripts/session-test.py. Ожидаются семь SESSION_PASS и SESSION_BENCH_PASS.
+
 Для 0.5.4 запустите ./scripts/session-test.ps1 -Apk out/session-unsigned.apk после сборки. Пять сценариев и ограничения описаны в [SESSION](docs/SESSION.md).
 
 Все команды выполняются в PowerShell 7 из корня проекта. Подробные требования в [BUILD.md](BUILD.md).

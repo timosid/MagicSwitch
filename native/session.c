@@ -56,16 +56,17 @@ static int reap(pid_t p){
     kill(p,SIGKILL);
     return -1;
 }
-static void empty(void){
-    // PID 1 remains outside the session. cgroup.kill includes all descendants.
-    put(CG "/cgroup.kill","1");
+static int empty(void){
+    int collected=0;
+    // A trusted bootstrap may still be joining after its manager dies.
     for(int i=0;i<500;i++){
+        put(CG "/cgroup.kill","1");
         int s;
         pid_t p;
-        do{p=waitpid(-1,&s,WNOHANG);}while(p>0);
+        do{p=waitpid(-1,&s,WNOHANG);if(p>0)collected++;}while(p>0);
         if(p<0&&errno==ECHILD&&contains(CG "/cgroup.events","populated 0\n")){
             MUST(rmdir(CG)==0);
-            return;
+            return collected;
         }
         usleep(10000);
     }
@@ -100,7 +101,7 @@ static void sandbox(int ready,int input,char *const args[]){
     if(errno==ENOENT)write(2,"ENOENT\n",7);
     _exit(126);
 }
-enum operation { STOP, CRASH, LOST_CONTROL, BAD_EXEC };
+enum operation { STOP, CRASH, LOST_CONTROL, MANAGER_CRASH, EARLY_CRASH, BAD_EXEC };
 static void session(enum operation op,char *const args[]){
     MUST(mkdir(CG,0700)==0);
     limit(CG "/pids.max","8\n");
@@ -112,12 +113,21 @@ static void session(enum operation op,char *const args[]){
     int ready[2],input[2],command[2];
     MUST(!pipe2(command,O_CLOEXEC));
     MUST(!pipe2(ready,O_CLOEXEC)&&!pipe2(input,O_CLOEXEC));
+    // No guest code may run without a permit from a live manager.
+    int gate[2];
+    MUST(!pipe2(gate,O_CLOEXEC));
     pid_t guard=fork();
     MUST(guard>=0);
     if(!guard){
+        close(gate[1]);
         pid_t leader=fork();
         MUST(leader>=0);
-        if(!leader)sandbox(ready[1],input[0],args);
+        if(!leader){
+            char permit;
+            if(write(ready[1],"B",1)!=1||read(gate[0],&permit,1)!=1||permit!='G')_exit(123);
+            sandbox(ready[1],input[0],args);
+        }
+        close(gate[0]);
         close(ready[1]);close(ready[0]);close(input[1]);close(command[1]);
         int watch=syscall(__NR_pidfd_open,leader,0);
         MUST(watch>=0);
@@ -130,6 +140,16 @@ static void session(enum operation op,char *const args[]){
     }
     close(input[0]);close(command[0]);close(ready[1]);
     struct pollfd fd={.fd=ready[0],.events=POLLIN};
+    close(gate[0]);
+    char stage;
+    MUST(poll(&fd,1,5000)==1&&read(ready[0],&stage,1)==1&&stage=='B');
+    if(op==EARLY_CRASH){
+        MUST(matches(CG "/pids.current","0\n",1));
+        raise(SIGKILL);
+        _exit(124);
+    }
+    MUST(write(gate[1],"G",1)==1);
+    close(gate[1]);
     char buf[128]={0};
     int ok=poll(&fd,1,15000)==1&&read(ready[0],buf,sizeof(buf)-1)>0&&!strcmp(buf,"DEBIAN_READY\n");
     if(op==BAD_EXEC){
@@ -145,6 +165,11 @@ static void session(enum operation op,char *const args[]){
         usleep(300000);
         ok=matches(CG "/pids.current","3\n",1)&&contains(CG "/cgroup.events","populated 1\n");
     }
+    if(ok&&op==MANAGER_CRASH){
+        // Inject failure while the whole pipeline is alive, before stop or cleanup.
+        raise(SIGKILL);
+        _exit(124);
+    }
     if(ok){
         // Tighten the live limit to current membership and request a fourth task.
         limit(CG "/pids.max","3\n");
@@ -158,10 +183,56 @@ static void session(enum operation op,char *const args[]){
     close(command[1]);close(ready[0]);
     if(!ok)kill(guard,SIGKILL);
     int status=reap(guard);
-    empty();
+    MUST(empty()>0);
     MUST(ok&&status>=0);
     MUST(op==CRASH?(WIFSIGNALED(status)&&WTERMSIG(status)==SIGKILL):(WIFEXITED(status)&&WEXITSTATUS(status)==(op==LOST_CONTROL?2:0)));
     printf("SESSION_PASS %s debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50%% tmp=4MiB populated=0\n",op==CRASH?"controller_crash":op==LOST_CONTROL?"lost_control":"stop");
+}
+static void subreaper(void){
+    int enabled=0;
+    MUST(getpid()!=1);
+    MUST(prctl(PR_SET_CHILD_SUBREAPER,1,0,0,0)==0);
+    MUST(prctl(PR_GET_CHILD_SUBREAPER,&enabled,0,0,0)==0&&enabled==1);
+}
+
+// The outer watchdog owns no command-pipe endpoints. Its lifetime and
+// cgroup access must be independent of the per-session manager.
+static void supervise(enum operation op,char *const args[]){
+    pid_t manager=fork();
+    MUST(manager>=0);
+    if(!manager){
+        subreaper();
+        session(op,args);
+        _exit(0);
+    }
+    int status;
+    struct pollfd death={.fd=syscall(__NR_pidfd_open,manager,0),.events=POLLIN};
+    MUST(death.fd>=0);
+    int completed=poll(&death,1,35000);
+    if(completed!=1)MUST(kill(manager,SIGKILL)==0);
+    close(death.fd);
+    MUST(waitpid(manager,&status,0)==manager);
+    int crashed=WIFSIGNALED(status)&&WTERMSIG(status)==SIGKILL;
+    int recovered=0;
+    if(access(CG,F_OK)==0){
+        recovered=empty();
+    }else{
+        MUST(errno==ENOENT);
+    }
+    int unused;
+    MUST(waitpid(-1,&unused,WNOHANG)==-1&&errno==ECHILD);
+    MUST(completed==1);
+    if(op==EARLY_CRASH){
+        MUST(crashed&&recovered==2);
+        puts("SESSION_PASS early_crash adopted=2 populated=0");
+    }else if(op==MANAGER_CRASH){
+        // Dash may reap either pipeline child before the group kill completes.
+        // The watchdog always inherits at least the controller and leader.
+        MUST(crashed&&recovered>=2&&recovered<=4);
+        printf("SESSION_PASS manager_crash adopted=%d populated=0\n",recovered);
+    }else{
+        MUST(WIFEXITED(status)&&WEXITSTATUS(status)==0&&recovered==0);
+    }
 }
 int main(void){
     if(getpid()!=1||getuid()!=0||access("/ms-ram-bench",F_OK))return 77;
@@ -180,11 +251,23 @@ int main(void){
       ". /etc/os-release; test \"$ID\" = debian; test $(cat /tmp/old) = 42\n"
       "/bin/dash -ec 'read go; sleep 120; exit 9' | /bin/dash -ec 'echo DEBIAN_READY; exec sleep 120'",NULL};
     char *bad_args[]={"/missing-session-program",NULL};
-    session(STOP,bench_args);
-    session(CRASH,bench_args);
-    session(LOST_CONTROL,bench_args);
-    session(BAD_EXEC,bad_args);
-    session(STOP,bench_args);
+    pid_t watchdog=fork();
+    MUST(watchdog>=0);
+    if(!watchdog){
+        subreaper();
+        supervise(STOP,bench_args);
+        supervise(CRASH,bench_args);
+        supervise(LOST_CONTROL,bench_args);
+        supervise(BAD_EXEC,bad_args);
+        supervise(EARLY_CRASH,bench_args);
+        supervise(MANAGER_CRASH,bench_args);
+        supervise(STOP,bench_args);
+        _exit(0);
+    }
+    int status;
+    MUST(waitpid(watchdog,&status,0)==watchdog);
+    MUST(WIFEXITED(status)&&WEXITSTATUS(status)==0);
+    MUST(waitpid(-1,&status,WNOHANG)==-1&&errno==ECHILD);
     puts("SESSION_BENCH_PASS");
     for(;;)pause();
 }

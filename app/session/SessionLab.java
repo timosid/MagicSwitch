@@ -32,7 +32,7 @@ public final class SessionLab extends Activity {
         list.setPadding(p,2*p,p,2*p);
         scroll.addView(list);
         setContentView(scroll);
-        line(list,"MAGICSWITCH    /    0.5.4",14,0xff85efcd);
+        line(list,"MAGICSWITCH    /    0.5.5-dev",14,0xff85efcd);
         line(list,"Session Lab",32,-1);
         line(list,Build.MODEL+"   ·   Android "+Build.VERSION.RELEASE+"\nUID приложения  "+android.os.Process.myUid(),17,0xffcccccc);
         status = line(list,"Проверка отдельного UID",18,0xff85efcd);

@@ -1,5 +1,7 @@
 # Сборка
 
+В текущей ветке подписанный Session Lab собирается как out/MagicSwitch-SessionLab-0.5.5-dev.apk. Для воспроизведения 0.5.4 используйте тег v0.5.4.
+
 0.5.4 Session Lab собирается командой ./scripts/build-session.ps1 в PowerShell 7. Для -Sign укажите MS_SESSION_KEY и MS_SESSION_PASSWORD. Требования и проверка байтов приведены в [SESSION](docs/SESSION.md).
 
 ## Отдельная диагностика 0.5.3 r4
