@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.magicswitch.local" android:versionCode="18" android:versionName="0.5.9">
+<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<application android:extractNativeLibs="true" android:allowBackup="false" android:usesCleartextTraffic="false" android:label="MagicSwitch Local" android:theme="@android:style/Theme.Material.NoActionBar">
+<activity android:name="org.magicswitch.Desktop" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
+<activity android:name="org.magicswitch.Terminal" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+<activity android:name="org.magicswitch.Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+</application></manifest>

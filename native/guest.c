@@ -24,7 +24,11 @@
 
 #define CHECK(x) do { if ((x)<0) { dprintf(2,"MS_ERROR %s errno=%d\n",#x,errno); _exit(125); } } while(0)
 #define REQUIRE(x) do { if(!(x)) { dprintf(2,"MS_DENIED %s\n",#x); _exit(125); } } while(0)
+#ifdef MS_LOCAL
+#define APP "/data/user/0/org.magicswitch.local"
+#else
 #define APP "/data/user/0/org.magicswitch"
+#endif
 static int directory(int parent,const char *name,uid_t uid) {
     int fd=openat(parent,name,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
     CHECK(fd);

@@ -1,5 +1,7 @@
 # Сборка
 
+0.5.9. PowerShell 7, JDK 17, SDK 35, NDK 27.2.12479018. ./scripts/build-local.ps1 создаёт out/local-unsigned.apk. Для -Sign укажите MS_SESSION_KEY и MS_SESSION_PASSWORD. Результат out/MagicSwitch-Local-0.5.9.apk. Комплект Weston отдельно по docs/LOCAL059.md.
+
 0.5.8. ./scripts/build-session.ps1 -Sign создаёт out/MagicSwitch-SessionLab-0.5.8.apk. Отдельная сборка теста CLI описана в docs/HONOR058.md.
 
 0.5.7. scripts/build-session.ps1 собирает также native/ramfb.c через scripts/display-build.ps1 и включает ELF в assets. Это прошивка виртуальной платы QEMU.

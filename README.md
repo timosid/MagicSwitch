@@ -1,6 +1,6 @@
-# MagicSwitch 0.5.8 Session Lab
+# MagicSwitch 0.5.9 Local
 
-[0.5.8](docs/HONOR058.md) · На HONOR проверена короткая команда Debian через ADB chroot. [Session Lab APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.8) принимает графику Weston со стенда через Android SurfaceView. Встроенного запуска Debian нет.
+[MagicSwitch Local 0.5.9](docs/LOCAL059.md) · [Скачать ARM64 APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.9). Debian CLI и Weston работают локально в отдельных chroot. Требуются разрешённый su и подготовленные файлы. Графика через Android Surface.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

@@ -1,5 +1,7 @@
 # Тестирование
 
+0.5.9. python tests/local_apk.py out/local-unsigned.apk проверяет ABI, каталог и комплект поставки. Ручной тест и ограничения в docs/LOCAL059.md. Разрешение владельца на тест 0.5.9 не переносится на будущие запуски.
+
 0.5.8. На выделенном Android-стенде с установленным APK запустите python scripts/gui-test.py --panel. Условия в docs/HONOR058.md. Разовое разрешение на CLI не распространяется на новые испытания телефона.
 
 0.5.7. После сборки выполните python scripts/gui-test.py --ramfb --apk out/MagicSwitch-SessionLab-0.5.7.apk. Ожидаются четыре RAMFB_MATCH и GUI_PASS. См. docs/RAMFB.md.

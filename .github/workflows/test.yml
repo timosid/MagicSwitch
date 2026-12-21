@@ -28,6 +28,8 @@ jobs:
       - run: ./scripts/build-session.ps1
       - run: ./scripts/build-inspect.ps1
       - run: ./scripts/build-lab.ps1
+      - run: ./scripts/build-local.ps1
+      - run: python tests/local_apk.py out/local-unsigned.apk
       - run: ./build.ps1
       - run: python tests/bundle.py
       - run: ./scripts/build-smoke.ps1 .local/fixtures/debian.tar.gz
