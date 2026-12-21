@@ -1,6 +1,6 @@
 # Тестирование
 
-0.5.5-dev. После ./scripts/build-session.ps1 -Sign выполните ./scripts/session-test.ps1 -Apk out/MagicSwitch-SessionLab-0.5.5-dev.apk. Для повторов с тем же initramfs используйте python scripts/session-test.py. Ожидаются семь SESSION_PASS и SESSION_BENCH_PASS.
+0.5.5. В PowerShell выполните ./scripts/build-session.ps1 -Sign и ./scripts/session-test.ps1 -Apk out/MagicSwitch-SessionLab-0.5.5.apk. Ожидаются 11 + 4 SESSION_PASS и два SESSION_BENCH_PASS. Сообщение ядра об OOM для dash ожидается только внутри VM. scripts/probe-test.ps1 проверяет также отказы временного root.
 
 Для 0.5.4 запустите ./scripts/session-test.ps1 -Apk out/session-unsigned.apk после сборки. Пять сценариев и ограничения описаны в [SESSION](docs/SESSION.md).
 

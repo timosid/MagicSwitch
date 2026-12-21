@@ -1,6 +1,6 @@
-# MagicSwitch 0.5.4 Session Lab
+# MagicSwitch 0.5.5 Session Lab
 
-[0.5.4 Session Lab](docs/SESSION.md) проверяет UID службы Android. Менеджер Debian без PID namespace работает только на отдельном ARM64-стенде QEMU. APK не запускает гостя на телефоне.
+[0.5.5 Session Lab](docs/SESSION.md) проверяет UID службы и по запросу доступ su и cgroup. [Скачать APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.5). Debian запускается только на отдельном ARM64-стенде QEMU.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

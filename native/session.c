@@ -1,6 +1,7 @@
 // RAM-only system test appliance. Never run as an Android root helper.
 #define _GNU_SOURCE
 #include <errno.h>
+#include <time.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <linux/capability.h>
@@ -72,7 +73,7 @@ static int empty(void){
     }
     MUST(0);
 }
-static void sandbox(int ready,int input,char *const args[]){
+static void sandbox(int ready,int input,char *const args[],int uid_limit){
     put(CG "/cgroup.procs","0");
     MUST(contains("/proc/self/cgroup","0::/session\n"));
     MUST(unshare(CLONE_NEWNS|CLONE_NEWNET|CLONE_NEWUTS)==0);
@@ -95,16 +96,63 @@ static void sandbox(int ready,int input,char *const args[]){
     MUST(getgroups(0,NULL)==0&&getuid()==UID&&getgid()==UID);
     struct stat root,proc;
     MUST(!stat("/",&root)&&!stat("/proc",&proc)&&root.st_dev==proc.st_dev);
+    if(uid_limit){
+        // Exclusive guest UID in this RAM-only VM. Never apply to an Android app UID.
+        struct rlimit tasks={3,3};
+        MUST(setrlimit(RLIMIT_NPROC,&tasks)==0);
+        MUST(getrlimit(RLIMIT_NPROC,&tasks)==0&&tasks.rlim_cur==3&&tasks.rlim_max==3);
+    }
     MUST(!restrict_calls());
+    if(uid_limit){
+        int barrier[2];
+        MUST(pipe2(barrier,O_CLOEXEC)==0);
+        for(int i=0;i<2;i++){
+            pid_t child=fork();
+            MUST(child>=0);
+            if(!child){
+                close(barrier[1]);
+                char c;
+                _exit(read(barrier[0],&c,1)==0?0:1);
+            }
+        }
+        MUST(fork()==-1&&errno==EAGAIN);
+        close(barrier[0]);close(barrier[1]);
+        for(int i=0;i<2;i++){
+            int status;
+            MUST(waitpid(-1,&status,0)>0&&status==0);
+        }
+    }
     char *env[]={"PATH=/usr/bin:/bin","HOME=/tmp","LANG=C",NULL};
     execve(args[0],args,env);
     if(errno==ENOENT)write(2,"ENOENT\n",7);
     _exit(126);
 }
-enum operation { STOP, CRASH, LOST_CONTROL, MANAGER_CRASH, EARLY_CRASH, BAD_EXEC };
+static long long metric(const char *file,const char *key){
+    FILE *f=fopen(file,"r");
+    MUST(f);
+    char name[64];
+    long long value;
+    while(fscanf(f,"%63s %lld",name,&value)==2){
+        if(!strcmp(name,key)){
+            fclose(f);
+            return value;
+        }
+    }
+    fclose(f);
+    MUST(0);
+    return -1;
+}
+static long long micros(void){
+    struct timespec ts;
+    MUST(clock_gettime(CLOCK_MONOTONIC,&ts)==0);
+    return ts.tv_sec*1000000LL+ts.tv_nsec/1000;
+}
+enum operation { UID_LIMIT, CPU_LOAD, RAM_LOAD, ROOT_LOST, STOP, CRASH, LOST_CONTROL, MANAGER_CRASH, EARLY_CRASH, BAD_EXEC };
 static void session(enum operation op,char *const args[]){
     MUST(mkdir(CG,0700)==0);
-    limit(CG "/pids.max","8\n");
+    int by_uid=op==UID_LIMIT||op==CPU_LOAD||op==RAM_LOAD||op==ROOT_LOST;
+    if(by_uid)MUST(access(CG "/pids.max",F_OK)<0&&errno==ENOENT);
+    else limit(CG "/pids.max","8\n");
     limit(CG "/memory.max","100663296\n");
     limit(CG "/memory.swap.max","0\n");
     limit(CG "/cpu.max","50000 100000\n");
@@ -125,7 +173,7 @@ static void session(enum operation op,char *const args[]){
         if(!leader){
             char permit;
             if(write(ready[1],"B",1)!=1||read(gate[0],&permit,1)!=1||permit!='G')_exit(123);
-            sandbox(ready[1],input[0],args);
+            sandbox(ready[1],input[0],args,by_uid);
         }
         close(gate[0]);
         close(ready[1]);close(ready[0]);close(input[1]);close(command[1]);
@@ -152,6 +200,46 @@ static void session(enum operation op,char *const args[]){
     close(gate[1]);
     char buf[128]={0};
     int ok=poll(&fd,1,15000)==1&&read(ready[0],buf,sizeof(buf)-1)>0&&!strcmp(buf,"DEBIAN_READY\n");
+    if(ok&&op==UID_LIMIT){
+        MUST(contains(CG "/cgroup.events","populated 1\n"));
+        MUST(write(command[1],"S",1)==1);
+        int st=reap(guard);
+        close(input[1]);close(command[1]);close(ready[0]);
+        int n=empty();
+        MUST(st==0&&n>=1);
+        puts("SESSION_PASS uid_limit cg_pids=absent nproc=3 fourth=EAGAIN populated=0");
+        return;
+    }
+    if(ok&&op==CPU_LOAD){
+        long long start=micros(),used=metric(CG "/cpu.stat","usage_usec");
+        long long count=metric(CG "/cpu.stat","nr_throttled");
+        usleep(3000000);
+        used=metric(CG "/cpu.stat","usage_usec")-used;
+        long long wall=micros()-start;
+        count=metric(CG "/cpu.stat","nr_throttled")-count;
+        MUST(write(command[1],"S",1)==1);
+        int st=reap(guard);
+        close(input[1]);close(command[1]);close(ready[0]);
+        int n=empty();
+        printf("CPU wall_us=%lld usage_us=%lld throttled_periods=%lld\n",wall,used,count);
+        MUST(st==0&&n>=1&&count>0&&used*10>=wall*4&&used*10<=wall*6);
+        puts("SESSION_PASS cpu_load populated=0");
+        return;
+    }
+    if(ok&&op==RAM_LOAD){
+        for(int i=0;i<1200&&!metric(CG "/memory.events","oom_kill");i++)usleep(10000);
+        int st=reap(guard);
+        long long kills=metric(CG "/memory.events","oom_kill");
+        long long hits=metric(CG "/memory.events","max");
+        long long group=metric(CG "/memory.events","oom_group_kill");
+        close(input[1]);close(command[1]);close(ready[0]);
+        int drained=contains(CG "/cgroup.events","populated 0\n");
+        empty();
+        printf("RAM max_events=%lld oom_kill=%lld oom_group_kill=%lld\n",hits,kills,group);
+        MUST(WIFEXITED(st)&&WEXITSTATUS(st)==3&&kills>0&&hits>0&&group>0&&drained);
+        puts("SESSION_PASS ram_load populated=0");
+        return;
+    }
     if(op==BAD_EXEC){
         int st=reap(guard);
         close(input[1]);close(command[1]);close(ready[0]);
@@ -163,7 +251,15 @@ static void session(enum operation op,char *const args[]){
     if(!ok)printf("startup failure %.96s\\n",buf);
     if(ok){
         usleep(300000);
-        ok=matches(CG "/pids.current","3\n",1)&&contains(CG "/cgroup.events","populated 1\n");
+        ok=(by_uid||matches(CG "/pids.current","3\n",1))&&contains(CG "/cgroup.events","populated 1\n");
+    }
+    if(ok&&op==ROOT_LOST){
+        // Failure injection affects the manager alone, never the outer watchdog.
+        MUST(setgroups(0,NULL)==0&&setresgid(41002,41002,41002)==0);
+        MUST(setresuid(41002,41002,41002)==0&&geteuid()!=0);
+        int fd=open(CG "/cgroup.kill",O_WRONLY|O_CLOEXEC);
+        MUST(fd<0&&errno==EACCES);
+        _exit(77);
     }
     if(ok&&op==MANAGER_CRASH){
         // Inject failure while the whole pipeline is alive, before stop or cleanup.
@@ -222,6 +318,11 @@ static void supervise(enum operation op,char *const args[]){
     int unused;
     MUST(waitpid(-1,&unused,WNOHANG)==-1&&errno==ECHILD);
     MUST(completed==1);
+    if(op==ROOT_LOST){
+        MUST(WIFEXITED(status)&&WEXITSTATUS(status)==77&&recovered>=2);
+        puts("SESSION_PASS manager_root_lost populated=0");
+        return;
+    }
     if(op==EARLY_CRASH){
         MUST(crashed&&recovered==2);
         puts("SESSION_PASS early_crash adopted=2 populated=0");
@@ -240,8 +341,10 @@ int main(void){
     setvbuf(stdout,NULL,_IONBF,0);
     MUST(!mkdir("/proc",0755)&&!mount("proc","/proc","proc",0,NULL));
     MUST(!mkdir("/cg",0755)&&!mount("none","/cg","cgroup2",0,NULL));
-    MUST(contains("/cg/cgroup.controllers","memory")&&contains("/cg/cgroup.controllers","pids")&&contains("/cg/cgroup.controllers","cpu"));
-    put("/cg/cgroup.subtree_control","+cpu +memory +pids");
+    MUST(contains("/cg/cgroup.controllers","memory")&&contains("/cg/cgroup.controllers","cpu"));
+    int pids=contains("/cg/cgroup.controllers","pids");
+    put("/cg/cgroup.subtree_control",pids?"+cpu +memory +pids":"+cpu +memory");
+    puts(pids?"PROFILE pids=available":"PROFILE pids=absent");
     static char *bench_args[]={"/bin/dash","-ec",
       "test $(id -u) = 41001 && test $(id -g) = 41001 || exit 2\n"
       "test ! -e /data && test ! -e /proc/self && test ! -e /proc/1 && test ! -e /dev/block || exit 3\n"
@@ -255,13 +358,22 @@ int main(void){
     MUST(watchdog>=0);
     if(!watchdog){
         subreaper();
-        supervise(STOP,bench_args);
-        supervise(CRASH,bench_args);
-        supervise(LOST_CONTROL,bench_args);
-        supervise(BAD_EXEC,bad_args);
-        supervise(EARLY_CRASH,bench_args);
-        supervise(MANAGER_CRASH,bench_args);
-        supervise(STOP,bench_args);
+        char *cpu[]={"/bin/dash","-ec","echo DEBIAN_READY; while :; do :; done",NULL};
+        char *ram[]={"/bin/dash","-ec","echo DEBIAN_READY; x=0123456789; while :; do x=$x$x; done",NULL};
+        if(pids){
+            supervise(STOP,bench_args);
+            supervise(CRASH,bench_args);
+            supervise(LOST_CONTROL,bench_args);
+            supervise(BAD_EXEC,bad_args);
+            supervise(EARLY_CRASH,bench_args);
+            supervise(MANAGER_CRASH,bench_args);
+            supervise(STOP,bench_args);
+            put("/cg/cgroup.subtree_control","-pids");
+        }
+        supervise(CPU_LOAD,cpu);
+        supervise(RAM_LOAD,ram);
+        supervise(ROOT_LOST,bench_args);
+        supervise(UID_LIMIT,bench_args);
         _exit(0);
     }
     int status;

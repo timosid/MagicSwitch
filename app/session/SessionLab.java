@@ -10,7 +10,9 @@ public final class SessionLab extends Activity {
     private final Handler timer = new Handler(Looper.getMainLooper());
     private ServiceConnection active;
     private Button action;
-    private TextView status;
+    private TextView status, report;
+    private Button root;
+    private Preflight pending;
 
     private TextView line(LinearLayout list, String text, int size, int color) {
         TextView v = new TextView(this);
@@ -32,7 +34,7 @@ public final class SessionLab extends Activity {
         list.setPadding(p,2*p,p,2*p);
         scroll.addView(list);
         setContentView(scroll);
-        line(list,"MAGICSWITCH    /    0.5.5-dev",14,0xff85efcd);
+        line(list,"MAGICSWITCH    /    0.5.5",14,0xff85efcd);
         line(list,"Session Lab",32,-1);
         line(list,Build.MODEL+"   ·   Android "+Build.VERSION.RELEASE+"\nUID приложения  "+android.os.Process.myUid(),17,0xffcccccc);
         status = line(list,"Проверка отдельного UID",18,0xff85efcd);
@@ -45,12 +47,36 @@ public final class SessionLab extends Activity {
         });
         line(list,"Chroot на телефоне заблокирован",19,0xffffca80);
         line(list,"Проверка запускает изолированную службу Android без root. Она не запускает Debian и не подтверждает доступ к лимитам cgroup.",16,0xffcccccc);
-        String controllers = "UNKNOWN";
-        try (BufferedReader r = new BufferedReader(new FileReader("/sys/fs/cgroup/cgroup.controllers"))) {
-            String s = r.readLine();
-            if (s != null && !s.isEmpty()) controllers = s;
-        } catch (IOException | SecurityException unavailable) { /* keep UNKNOWN */ }
-        line(list,"Видимые контроллеры cgroup v2\n"+controllers,15,0xffaaaaaa);
+        String profile=org.magicswitch.probe.AliNx1.match(Build.BRAND,Build.MODEL,
+            Build.SUPPORTED_ABIS[0],Build.VERSION.SDK_INT>=31?Build.SOC_MODEL:"",Build.VERSION.SDK_INT);
+        line(list,profile+"\n"+System.getProperty("os.version"),14,0xffaaaaaa);
+        if(profile.startsWith("HONOR_ALI-NX1"))
+            line(list,"MagicOS · без PID namespace. Ранее на ALI-NX1 не было CGROUP_PIDS. Запасной лимит UID проверен только в QEMU.",15,0xffffca80);
+        root=new Button(this);
+        root.setText("Проверить su и cgroup");
+        list.addView(root);
+        report=line(list,"Временный root не проверен",16,0xff85efcd);
+        root.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+            .setTitle("Временный доступ через su")
+            .setMessage("Запрос к ReSukiSU или другому менеджеру. Только чтение UID и контроллеров cgroup. Гость не запускается. Не сохраняйте разрешение.")
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Проверить",(d,i)->checkRoot()).show());
+    }
+    private void checkRoot(){
+        if(pending!=null)return;
+        Preflight probe=new Preflight();
+        pending=probe;
+        root.setEnabled(false);
+        report.setText("Ожидание su…");
+        new Thread(()->{
+            String result=probe.run();
+            runOnUiThread(()->{
+                if(pending!=probe)return;
+                pending=null;
+                root.setEnabled(true);
+                report.setText(result);
+            });
+        },"session-preflight").start();
     }
     private void startCheck() {
         ServiceConnection link = new ServiceConnection() {
@@ -99,9 +125,13 @@ public final class SessionLab extends Activity {
     }
     @Override protected void onStop() {
         if (active != null) finishCheck("Отключено");
+        if(pending!=null)pending.cancel();
+        pending=null;
+        root.setEnabled(true);
+        report.setText("Временный root не проверен");
         super.onStop();
     }
     @Override public void dump(String prefix, FileDescriptor fd, PrintWriter w, String[] args) {
-        w.println(prefix+"SessionLab "+status.getText());
+        w.println(prefix+"SessionLab "+status.getText()+" / "+report.getText());
     }
 }

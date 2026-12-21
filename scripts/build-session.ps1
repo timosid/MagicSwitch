@@ -7,7 +7,7 @@ $a="$sdk/platforms/android-35/android.jar"
 function RunTool($tool){ & $tool @args; if($LASTEXITCODE){throw $tool} }
 $dir="out/"+[guid]::NewGuid()
 New-Item -Type Directory "$dir/classes" | Out-Null
-RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/session/SessionLab.java app/session/Worker.java
+RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/session/SessionLab.java app/session/Worker.java app/session/Preflight.java devices/honor/ALI-NX1/AliNx1.java
 RunTool jar cf "$dir/code.jar" -C "$dir/classes" .
 RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/code.jar"
 RunTool "$b/aapt2.exe" link -I $a --manifest app/session/AndroidManifest.xml -o "$dir/base.apk"
@@ -15,7 +15,7 @@ RunTool "$b/aapt2.exe" link -I $a --manifest app/session/AndroidManifest.xml -o 
 New-Item -ItemType Directory "$dir/assets" | Out-Null
 Copy-Item out/session/init "$dir/assets/session-init-arm64"
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir assets
-$apk="out/MagicSwitch-SessionLab-0.5.5-dev.apk"
+$apk="out/MagicSwitch-SessionLab-0.5.5.apk"
 RunTool "$b/zipalign.exe" -P 16 -f 4 "$dir/base.apk" "$dir/aligned.apk"
 if($Sign){
     if(!$env:MS_SESSION_KEY -or !$env:MS_SESSION_PASSWORD){throw "Missing signing key or password"}

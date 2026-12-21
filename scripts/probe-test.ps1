@@ -7,6 +7,10 @@ $dir="out/probe-tests"
 New-Item -ItemType Directory -Force $dir | Out-Null
 javac --release 11 -encoding UTF-8 -d $dir app/probe/Policy.java devices/honor/ALI-NX1/AliNx1.java tests/ProbeTest.java
 if($LASTEXITCODE){throw "Probe compilation failed"}
+javac --release 11 -encoding UTF-8 -d $dir app/session/Preflight.java tests/SessionPolicyTest.java
+if($LASTEXITCODE){throw "Session compilation failed"}
+java -cp $dir org.magicswitch.sessionlab.SessionPolicyTest
+if($LASTEXITCODE){throw "Session policy failed"}
 $extra=@()
 if($Report){$extra=@($Report)}
 function ConvertTo-ProbeLines([string]$Json) {
