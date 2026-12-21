@@ -31,6 +31,25 @@ static int restrict_calls(void) {
         BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[1])),
         TTY(TCGETS),TTY(TCSETS),TTY(TCSETSW),TTY(TCSETSF),
         TTY(TIOCGWINSZ),TTY(TIOCGPGRP),DENY(EPERM),
+#ifdef MS_GRAPHICS
+        // Filesystem socket names live under chroot, abstract names in the private network namespace.
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socket,0,4),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
+        TTY(AF_UNIX),DENY(ENOSYS),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socketpair,0,4),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
+        TTY(AF_UNIX),DENY(ENOSYS),
+        ALLOW(bind),ALLOW(connect),ALLOW(listen),ALLOW(accept4),ALLOW(accept),
+        ALLOW(sendmsg),ALLOW(recvmsg),ALLOW(sendto),ALLOW(recvfrom),ALLOW(shutdown),
+        ALLOW(getsockopt),ALLOW(setsockopt),ALLOW(getsockname),ALLOW(getpeername),
+        ALLOW(timerfd_create),ALLOW(timerfd_settime),ALLOW(timerfd_gettime),ALLOW(signalfd4),
+        ALLOW(memfd_create),ALLOW(flock),ALLOW(fallocate),ALLOW(fchmod),ALLOW(fchmodat),
+        ALLOW(inotify_init1),ALLOW(inotify_add_watch),ALLOW(inotify_rm_watch),
+        ALLOW(setresuid),ALLOW(getresuid),ALLOW(getresgid),ALLOW(getcpu),ALLOW(sched_getscheduler),
+#ifdef __x86_64__
+        ALLOW(chmod),ALLOW(epoll_create),ALLOW(signalfd),
+#endif
+#endif
         ALLOW(read),ALLOW(write),ALLOW(readv),ALLOW(writev),ALLOW(close),ALLOW(pread64),
         ALLOW(pwrite64),ALLOW(lseek),ALLOW(openat),ALLOW(newfstatat),ALLOW(fstat),
         ALLOW(readlinkat),ALLOW(faccessat),ALLOW(fcntl),ALLOW(fsync),ALLOW(fdatasync),

@@ -45,6 +45,13 @@ static void close_extra(void) {
     REQUIRE(r.rlim_max<=1048576);
     for(int i=3;i<(int)r.rlim_max;i++)close(i);
 }
+#ifdef MS_GRAPHICS
+#define TREE "gui-05"
+#define ENDPOINT "org.magicswitch.gui.v5"
+#else
+#define TREE "linux-0"
+#define ENDPOINT "org.magicswitch.avd.v4"
+#endif
 static void guest(uid_t uid,pid_t parent) {
 
     CHECK(unshare(CLONE_NEWNS|CLONE_NEWNET|CLONE_NEWUTS));
@@ -52,16 +59,18 @@ static void guest(uid_t uid,pid_t parent) {
     CHECK(sethostname("debian",6));
     int base=directory(AT_FDCWD,APP,uid);
     int files=directory(base,"files",uid);
-    int root=directory(files,"linux-0",uid);
+    int root=directory(files,TREE,uid);
     CHECK(fchdir(root));
     CHECK(mount(".",".",NULL,MS_BIND,NULL));
     // Reopen the top mount, never use the descriptor underneath the bind for chroot.
-    int top=directory(files,"linux-0",uid);
+    int top=directory(files,TREE,uid);
     CHECK(fchdir(top));
     CHECK(mount(NULL,".",NULL,MS_BIND|MS_REMOUNT|MS_RDONLY|MS_NOSUID|MS_NODEV,NULL));
     struct statvfs v;
     CHECK(statvfs(".",&v));
     REQUIRE((v.f_flag&(ST_RDONLY|ST_NOSUID|ST_NODEV))==(ST_RDONLY|ST_NOSUID|ST_NODEV));
+    struct stat actual;
+#ifndef MS_GRAPHICS
     // Source and destination are pinned by descriptors, never guest-provided paths.
     int source=directory(files,"home-0",uid);
     struct stat mode;
@@ -74,12 +83,12 @@ static void guest(uid_t uid,pid_t parent) {
     CHECK(mount(path,".",NULL,MS_BIND,NULL));
     int home=directory(top,"home",uid);
     CHECK(fchdir(home));
-    struct stat actual;
     CHECK(fstat(home,&actual));
     REQUIRE(actual.st_dev==mode.st_dev && actual.st_ino==mode.st_ino);
     CHECK(mount(NULL,".",NULL,MS_BIND|MS_REMOUNT|MS_NOEXEC|MS_NOSUID|MS_NODEV,NULL));
     CHECK(statvfs(".",&v));
     REQUIRE((v.f_flag&(ST_RDONLY|ST_NOSUID|ST_NODEV|ST_NOEXEC))==(ST_NOSUID|ST_NODEV|ST_NOEXEC));
+#endif
     int temp=directory(top,"tmp",uid);
     CHECK(fchdir(temp));
     CHECK(mount("tmpfs",".","tmpfs",MS_NODEV|MS_NOSUID|MS_NOEXEC,"size=32m,mode=1777"));
@@ -104,13 +113,21 @@ static void guest(uid_t uid,pid_t parent) {
     CHECK(syscall(__NR_capset,&h,caps));
     CHECK(syscall(__NR_capget,&h,caps));
     REQUIRE(!(caps[0].effective|caps[1].effective|caps[0].permitted|caps[1].permitted));
+#ifdef MS_GRAPHICS
+    CHECK(chdir("/tmp"));
+#else
     CHECK(chdir("/home"));
+#endif
     umask(0077);
     CHECK(restrict_calls());
     REQUIRE(socket(AF_INET,SOCK_STREAM,0)==-1 && errno==ENOSYS);
     const char *hidden[]={"/data","/proc/self","/dev/block","/sys/class","/dev/binder"};
     for(size_t i=0;i<sizeof(hidden)/sizeof(*hidden);i++)
         REQUIRE(fstatat(AT_FDCWD,hidden[i],&actual,AT_SYMLINK_NOFOLLOW)==-1 && errno==ENOENT);
+#ifdef MS_GRAPHICS
+    char *env[]={"PATH=/usr/bin:/bin","LANG=C.UTF-8","LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu:/usr/lib/x86_64-linux-gnu","USER=guest",NULL};
+    char *args[]={"/bin/sh","/launch",NULL};
+#else
     REQUIRE(isatty(0) && isatty(1) && isatty(2));
     const char ready[]="MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp pty home-noexec\n";
     CHECK(write(1,ready,sizeof(ready)-1));
@@ -120,13 +137,14 @@ static void guest(uid_t uid,pid_t parent) {
 #else
     char *args[]={"/bin/dash","+m","-i",NULL};
 #endif
+#endif
     CHECK(execve(args[0],args,env));
 }
 #ifdef __x86_64__
 // One-shot userdebug AVD transport. No listener or command interpreter runs as root.
 static void connect_test(uid_t uid) {
     struct sockaddr_un a={.sun_family=AF_UNIX};
-    const char name[]="org.magicswitch.avd.v4";
+    const char name[]=ENDPOINT;
     memcpy(a.sun_path+1,name,sizeof(name)-1);
     for(int i=0;i<600;i++){
         int s=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0);
@@ -203,9 +221,21 @@ int main(void) {
     int storage=directory(AT_FDCWD,APP,s.st_uid);
     CHECK(flock(storage,LOCK_EX|LOCK_NB));
     int master,slave;
+#ifdef MS_GRAPHICS
+    int channel[2];
+    CHECK(socketpair(AF_UNIX,SOCK_STREAM,0,channel));
+    master=channel[0];slave=channel[1];
+#ifdef MS_ARM_BENCH
+    struct termios raw;
+    CHECK(tcgetattr(0,&raw));
+    cfmakeraw(&raw);
+    CHECK(tcsetattr(0,TCSANOW,&raw));
+#endif
+#else
     CHECK(openpty(&master,&slave,NULL,NULL,NULL));
     struct winsize size={.ws_row=24,.ws_col=80};
     CHECK(ioctl(slave,TIOCSWINSZ,&size));
+#endif
     for(int i=0;i<3;i++){
         int fd=i==2?master:i;
         CHECK(fcntl(fd,F_SETFL,fcntl(fd,F_GETFL)|O_NONBLOCK));
@@ -216,7 +246,9 @@ int main(void) {
     if(!child){
         close(master);
         CHECK(setsid());
+#ifndef MS_GRAPHICS
         CHECK(ioctl(slave,TIOCSCTTY,0));
+#endif
         for(int i=0;i<3;i++)CHECK(dup2(slave,i));
         guest(s.st_uid,parent);
         _exit(125);

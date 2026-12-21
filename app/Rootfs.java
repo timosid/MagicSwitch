@@ -161,7 +161,7 @@ final class Rootfs {
     static void clearHome(File dir)throws IOException{
         removeTree(dir.toPath().resolve("home-0"));
     }
-    private static void removeTree(Path root)throws IOException{
+    static void removeTree(Path root)throws IOException{
         if(!Files.exists(root,NOFOLLOW_LINKS)) return;
         Files.walkFileTree(root,new SimpleFileVisitor<Path>() {
             public FileVisitResult visitFile(Path p,BasicFileAttributes a)throws IOException{

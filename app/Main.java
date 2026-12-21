@@ -42,7 +42,7 @@ public class Main extends Activity {
   ui.post(()->{Main m=active.get();if(m!=null && !m.isDestroyed())m.status.setText(text);});
  }
  void task(String start,Operation op){
-  if(busy || GuestSession.INSTANCE.active()){Toast.makeText(this,"Операция уже выполняется",Toast.LENGTH_SHORT).show();return;}
+  if(busy || Desktop.active.get() || GuestSession.INSTANCE.active()){Toast.makeText(this,"Операция уже выполняется",Toast.LENGTH_SHORT).show();return;}
   busy=true;
   progress(start);
   jobs.execute(()->{
@@ -104,12 +104,18 @@ public class Main extends Activity {
       GuestSession.supported()?"ARM64 / chroot":"UNSUPPORTED");
   for(String name:new String[]{"Linux GUI","Linux GPU","Independent session","Android GSI","iOS Experimental"})m.put(name,"UNKNOWN");
   m.put("Debian home",new File(getFilesDir(),"home-0").isDirectory()?"PRIVATE · persistent":"NOT_CREATED");
+  m.put("Linux GUI","REQUIRES_DEVICE_TEST");
   m.put("Guest isolation",GuestSession.INSTANCE.isolation());
   m.put("Guest session",installedDebian?GuestSession.INSTANCE.state().name():"NOT_INSTALLED");
   GuestProbe.append(m,Build.SUPPORTED_ABIS[0]);
   json=new JSONObject(m).toString();StringBuilder t=new StringBuilder();m.forEach((k,v)->t.append(k+"   "+v+"\n"));txt=t.toString();
   row(Build.MODEL+"   /   Android "+Build.VERSION.RELEASE+"\n"+(mem.availMem>>20)+" MiB RAM свободно",20,0xffffffff);
   status=row(message,15,0xffafbbcf);
+  if(GuestSession.supported())action("▣   Weston   /   графический сеанс",()->startActivity(new Intent(this,Desktop.class)));
+  if(new File(getFilesDir(),"gui-05").isDirectory())action("Удалить временное окружение Weston",()->new AlertDialog.Builder(this).setMessage("Удалить распакованные файлы Weston? При следующем запуске они восстановятся из APK.")
+   .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,which)->task("Удаление…",()->{
+    Rootfs.removeTree(getFilesDir().toPath().resolve("gui-05"));return "Weston удалён";
+   })).show());
   row("Linux   /   ARM64",21,0xffffffff);
   for(int i=0;i<2;i++){
    int id=i;File file=new File(getFilesDir(),i+".tgz");

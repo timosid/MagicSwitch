@@ -10,7 +10,10 @@ def verify(path,expected):
 verify(deb,"9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed")
 verify(kernel,"0c57da85c644612106cba32d3528151c73b752ad72eb0f20b898f677406e5e65")
 P("out").mkdir(exist_ok=True)
-subprocess.run([sys.executable,"scripts/weston-pack.py"],check=True)
+xfce="--xfce" in sys.argv
+suite="xfce" if xfce else "weston"
+if "--cached" not in sys.argv:
+    subprocess.run([sys.executable,"scripts/"+suite+"-pack.py"],check=True)
 with open("out/weston-initrd","wb") as out:
     def write(data):
         out.write(data)
@@ -24,7 +27,7 @@ with open("out/weston-initrd","wb") as out:
     # Minimal outer userspace. Keep the two root trees independent.
     import tarfile
     with tarfile.open(deb) as t:
-        for name in ("bin/sh","bin/mkdir","bin/tar","bin/gzip","bin/mknod","bin/chmod","bin/cp","bin/base64","bin/sleep","usr/sbin/chroot","lib/ld-linux-aarch64.so.1"):
+        for name in ("bin/sh","bin/cat","bin/mkdir","bin/tar","bin/gzip","bin/mknod","bin/chmod","bin/cp","bin/base64","bin/sleep","usr/sbin/chroot","lib/ld-linux-aarch64.so.1"):
             source="usr/"+name if not name.startswith("usr/") else name
             if name=="bin/sh":source="usr/bin/dash"
             entry(name,0o100755,t.extractfile(source).read())
@@ -33,14 +36,14 @@ with open("out/weston-initrd","wb") as out:
             if m.name.startswith("usr/lib/aarch64-linux-gnu/") and m.name.count("/")==3 and ".so" in m.name and (m.isfile() or m.issym()):
                 entry(m.name[4:],0o100755,t.extractfile(m).read())
     for name,src in (("init","init"),("run-demo","demo")):
-        entry(name,0o100755,P("tests/weston-"+src+".sh").read_text().encode())
+        entry(name,0o100755,P("tests/"+suite+"-"+src+".sh").read_text().encode())
     entry("deb.tgz",0o100600,deb.read_bytes())
-    entry("weston.tar",0o100600,P("out/weston.tar").read_bytes())
+    entry("weston.tar",0o100600,P("out/"+suite+".tar").read_bytes())
     entry("TRAILER!!!",0,b"")
 cmd=[".local/qemu/qemu-system-aarch64.exe","-machine","virt","-cpu","cortex-a72","-accel","tcg","-m","2048","-nodefaults","-display","none","-nic","none","-monitor","none","-serial","stdio","-no-reboot","-kernel",str(kernel),"-initrd","out/weston-initrd","-append","console=ttyAMA0 rdinit=/init panic=1 quiet"]
 frames=[]
 with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL) as vm:
-    timer=threading.Timer(180,vm.kill)
+    timer=threading.Timer(310,vm.kill)
     timer.start()
     try:
         for line in vm.stdout:
@@ -51,6 +54,18 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                     data.extend(part.strip())
                     if len(data)>3000000:raise ValueError("frame too large")
                 png=base64.b64decode(data,validate=True)
+                if xfce:
+                    import struct
+                    header=struct.unpack(">25I",png[:100])
+                    P("out/xfce.xwd").write_bytes(png)
+                    if (header[4],header[5],header[7],header[12])!=(640,480,0,2560):raise ValueError(header)
+                    offset=header[0]+12*header[19]
+                    rgb=Image.frombytes("RGB",(640,480),png[offset:],"raw","BGRX")
+                    rgb.save("out/xfce-probe.png")
+                    if len(rgb.getcolors(640*480))<32:raise ValueError("flat")
+                    rgb.save("out/xfce.png")
+                    frames.append(rgb)
+                    continue
                 img=Image.open(io.BytesIO(png))
                 if img.format!="PNG" or img.size!=(480,320):raise ValueError("frame")
                 rgb=img.convert("RGB")
@@ -60,10 +75,11 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                 print("FRAME",len(frames),img.size,hashlib.sha256(png).hexdigest())
             else:
                 print(line.decode(errors="replace").strip(),flush=True)
-                if line.strip()==b"WESTON_PASS":break
+                if line.strip()==(b"XFCE_PASS" if xfce else b"WESTON_PASS"):break
         else:raise SystemExit("Weston failed or timed out")
     finally:
         timer.cancel()
         vm.kill()
+if xfce and len(frames)==1:sys.exit(0)
 if len(frames)!=2 or not ImageChops.difference(*frames).getbbox():raise SystemExit("No motion")
 print("WESTON_FRAMES_PASS")

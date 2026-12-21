@@ -3,3 +3,5 @@ out/
 .gradle/
 *.jks
 *.apk*
+__pycache__/
+MagicSwitch*-src.zip

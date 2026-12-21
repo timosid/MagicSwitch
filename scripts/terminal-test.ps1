@@ -1,4 +1,4 @@
-param([string]$Serial="emulator-5572",[switch]$Install)
+param([string]$Serial="emulator-5572",[switch]$Install,[switch]$Graphics)
 $ErrorActionPreference="Stop"
 Set-Location "$PSScriptRoot/.."
 if($Serial -notmatch '^emulator-[0-9]+$'){throw "Emulator required"}
@@ -16,12 +16,13 @@ if($Install){
 }
 $helper=$null
 $pass=$false
-$log="out/terminal-$Serial.log"
+$name=if($Graphics){"Desktop"}else{"Terminal"}
+$log="out/$name-$Serial.log"
 try{
-    & $adb -s $Serial shell am instrument -w org.magicswitch.smoke/org.magicswitch.TerminalSmoke |
+    & $adb -s $Serial shell am instrument -w org.magicswitch.smoke/org.magicswitch.${name}Smoke |
         Tee-Object -FilePath $log | ForEach-Object {
             Write-Host $_
-            if($_ -match '^TERMINAL_OPEN(_2)?$'){
+            if($_ -match '^(TERMINAL|DESKTOP)_OPEN(_2)?$'){
                 if($helper){
                     if(!(Wait-Job $helper -Timeout 90)){throw "First helper still running"}
                     Receive-Job $helper
@@ -29,13 +30,13 @@ try{
                     Remove-Job $helper
                 }
                 $helper=Start-Job -ScriptBlock {
-                    param($script,$device)
-                    & $script -Serial $device
-                } -ArgumentList "$PWD/scripts/avd-session.ps1",$Serial
+                    param($script,$device,$gui)
+                    & $script -Serial $device -Graphics:$gui
+                } -ArgumentList "$PWD/scripts/avd-session.ps1",$Serial,$Graphics.IsPresent
             }
-            if($_ -match '^TERMINAL_PASS\s*$'){$pass=$true}
+            if($_ -match '^(TERMINAL|DESKTOP)_PASS\s*$'){$pass=$true}
         }
-    if($LASTEXITCODE -or !$helper -or !$pass){throw "Terminal test failed. See $log"}
+    if($LASTEXITCODE -or !$helper -or !$pass){throw "$name test failed. See $log"}
     if(!(Wait-Job $helper -Timeout 90)){throw "Helper still running after stop"}
     Receive-Job $helper
     if($helper.State -ne "Completed"){throw "Helper failed"}

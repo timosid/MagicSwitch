@@ -36,7 +36,7 @@ final class GuestSession {
     }
     private synchronized void set(Images.State s){state=s;revision++;}
     synchronized void start(Context context) throws IOException {
-        if(active() || Main.busy)throw new IOException("Операция уже выполняется");
+        if(active() || Main.busy || Desktop.active.get())throw new IOException("Операция уже выполняется");
         if(!supported())throw new IOException("Неподдерживаемая ABI");
         File root=Rootfs.tree(context.getFilesDir(),0,false).toFile();
         if(!new File(root,"usr/bin/dash").isFile())throw new IOException("Нужен распакованный Debian");

@@ -6,10 +6,11 @@ $a="$sdk/platforms/android-35/android.jar"
 function RunTool($tool){ & $tool @args; if($LASTEXITCODE){throw $tool} }
 $dir="out/"+[guid]::NewGuid()
 New-Item -Type Directory "$dir/classes" | Out-Null
-RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java
+RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/GuiTree.java
 RunTool jar cf "$dir/code.jar" -C "$dir/classes" .
 RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/code.jar"
-RunTool "$b/aapt2.exe" link -I $a --manifest app/AndroidManifest.xml -o "$dir/base.apk"
+& ./scripts/graphics.ps1
+RunTool "$b/aapt2.exe" link -A out/gui-assets -0 ms -I $a --manifest app/AndroidManifest.xml -o "$dir/base.apk"
 & ./scripts/native.ps1 $dir
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir lib
 RunTool "$b/zipalign.exe" -f 4 "$dir/base.apk" "$dir/aligned.apk"
