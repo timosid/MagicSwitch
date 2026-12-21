@@ -48,24 +48,36 @@ public class DesktopSmoke extends Instrumentation {
             report("WESTON_FRAMES "+d.frames);
             Rect r;
             synchronized(d.viewport){r=new Rect(d.viewport);}
+            // The desktop background arrives before the editor maps. Wait for its empty white field.
             int before=dark(read(),r);
+            long limit=SystemClock.elapsedRealtime()+90000;
+            while(before>10 && SystemClock.elapsedRealtime()<limit){
+                Thread.sleep(500);
+                before=dark(read(),r);
+            }
+            if(before>10)throw new AssertionError("Editor did not map "+before);
+            report("EDITOR_READY");
+            Thread.sleep(2500);
             runOnMainSync(()->{
                 long t=SystemClock.uptimeMillis();
                 for(int action:new int[]{0,1}){
-                    MotionEvent e=MotionEvent.obtain(t,t,action,r.left+125*r.width()/480f,r.top+175*r.height()/320f,0);
+                    MotionEvent e=MotionEvent.obtain(t,t,action,r.left+240*r.width()/480f,r.top+175*r.height()/320f,0);
                     d.screen.dispatchTouchEvent(e);e.recycle();
                 }
             });
             await(()->d.sequence>=2,"touch");
+            Thread.sleep(900);
+            before=dark(read(),r);
+            if(before>10)throw new AssertionError("Pointer overlaps keyboard sample");
             runOnMainSync(()->{d.input.setText("magic");d.submit();});
             await(()->d.sequence>=12,"keyboard");
             int f=d.frames;
-            await(()->d.frames>=f+2,"present");
+            await(()->d.frames>=f+5,"present");
             int after=dark(read(),r);
             report("PIXEL_COPY dark before="+before+" after="+after+" input="+d.sequence);
-            if(after<=before+25)throw new AssertionError("missing text on Surface");
+            if(after<=before+100)throw new AssertionError("missing text on Surface");
             report("SURFACE_INPUT_PASS");
-            Thread.sleep(3000);
+            Thread.sleep(5000);
             runOnMainSync(()->d.current.stop());
             await(()->!Desktop.active.get(),"stop");
             result.putString("stream","DESKTOP_PASS\n");

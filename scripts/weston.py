@@ -76,7 +76,7 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                 P("out/weston-%d.png"%len(frames)).write_bytes(png)
                 print("FRAME",len(frames),img.size,hashlib.sha256(png).hexdigest())
             else:
-                if xfce and line.startswith(b'0x'):
+                if xfce and line.lstrip().startswith(b'0x'):
                     for name in (b'Xfwm4',b'Xfce4-panel',b'Xfdesktop',b'Thunar'):
                         if name in line:windows.add(name)
                 print(line.decode(errors="replace").strip(),flush=True)

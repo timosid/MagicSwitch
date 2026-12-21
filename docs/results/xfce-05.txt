@@ -2,29 +2,29 @@ uid=10148(guest) gid=10148(guest) groups=10148(guest)
 dbus-daemon[151]: [session uid=10148 pid=151 pidfd=5] Activating service name='org.xfce.Xfconf' requested by ':1.0' (uid=10148 pid=153 comm="xfwm4 --compositor=off")
 dbus-daemon[151]: [session uid=10148 pid=151 pidfd=5] Successfully activated service 'org.xfce.Xfconf'
 
-(xfce4-panel:166): xfce4-panel-WARNING **: 08:40:05.325: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined
-** Message: 08:40:09.380: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
-** Message: 08:40:09.386: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
+(xfce4-panel:166): xfce4-panel-WARNING **: 08:46:17.851: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined
+** Message: 08:46:21.943: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
+** Message: 08:46:21.967: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
 Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined
 dbus-daemon[151]: [session uid=10148 pid=151 pidfd=5] Activating service name='org.xfce.FileManager' requested by ':1.3' (uid=10148 pid=165 comm="xfdesktop")
 dbus-daemon[151]: [session uid=10148 pid=151 pidfd=5] Activating service name='org.freedesktop.FileManager1' requested by ':1.3' (uid=10148 pid=165 comm="xfdesktop")
-** Message: 08:40:16.341: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
-** Message: 08:40:16.360: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
 
-** (xfdesktop:165): WARNING **: 08:40:16.809: Thumbnailer failed calling GetFlavors
+** (xfdesktop:165): WARNING **: 08:46:28.558: Thumbnailer failed calling GetFlavors
+** Message: 08:46:28.607: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
+** Message: 08:46:28.612: Failed to fetch _NET_CURRENT_DESKTOP; assuming 0
 Failed to register: Unable to acquire bus name 'org.xfce.Thunar'
 
-** (xfdesktop:165): WARNING **: 08:40:21.202: Failed to get system bus: Could not connect: No such file or directory
+** (xfdesktop:165): WARNING **: 08:46:32.477: Failed to get system bus: Could not connect: No such file or directory
 dbus-daemon[151]: [session uid=10148 pid=151 pidfd=5] Successfully activated service 'org.xfce.FileManager'
 dbus-daemon[151]: [session uid=10148 pid=151 pidfd=5] Successfully activated service 'org.freedesktop.FileManager1'
 
-(xfwm4:153): xfwm4-WARNING **: 08:40:52.145: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined
+(xfwm4:153): xfwm4-WARNING **: 08:47:03.282: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined
 
-(thunar:202): thunar-WARNING **: 08:40:55.575: ThunarThumbnailer: Failed to retrieve supported types: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.thumbnails.Thumbnailer1 was not provided by any .service files
+(thunar:202): thunar-WARNING **: 08:47:08.658: ThunarThumbnailer: Failed to retrieve supported types: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.thumbnails.Thumbnailer1 was not provided by any .service files
 
-(thunar:202): thunar-WARNING **: 08:40:58.324: Thumbnailer Proxy Failed ... starting attempt to re-initialize
+(thunar:202): thunar-WARNING **: 08:47:10.994: Thumbnailer Proxy Failed ... starting attempt to re-initialize
 
-(thunar:202): thunar-WARNING **: 08:41:00.137: ThunarThumbnailer: Failed to retrieve supported types: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.thumbnails.Thumbnailer1 was not provided by any .service files
+(thunar:202): thunar-WARNING **: 08:47:12.682: ThunarThumbnailer: Failed to retrieve supported types: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.thumbnails.Thumbnailer1 was not provided by any .service files
 
 xwininfo: Window id: 0x42 (the root window) (has no name)
 
@@ -32,7 +32,7 @@ Root window id: 0x42 (the root window) (has no name)
 Parent window id: 0x0 (none)
 29 children:
 0x800008 (has no name): ()  1x1+-1+-1  +-1+-1
-0x400084 (has no name): ()  10x10+0+0  +0+0
+0x400088 (has no name): ()  10x10+0+0  +0+0
 0xa0000b (has no name): ()  1x1+-1+-1  +-1+-1
 0xa00007 "wrapper-2.0": ()  10x10+-100+-100  +-100+-100
 0xc0001b "Thunar": ("thunar" "Thunar")  2x2+0+0  +0+0
@@ -61,49 +61,50 @@ Parent window id: 0x0 (none)
 0x200018 (has no name): ()  1x480+640+0  +640+0
 0x200019 (has no name): ()  640x1+0+-1  +0+-1
 0x20001a (has no name): ()  640x1+0+480  +0+480
-0x2019f9 (has no name): ()  306x3+167+477  +167+477
+0x201a49 (has no name): ()  306x3+167+477  +167+477
 16 children:
-0x400085 "xfce4-panel": ("xfce4-panel" "Xfce4-panel")  306x3+0+0  +167+477
+0x400089 "xfce4-panel": ("xfce4-panel" "Xfce4-panel")  306x3+0+0  +167+477
 1 child:
-0x400086 (has no name): ()  1x1+-1+-1  +166+476
-0x201a08 (has no name): ()  1x1+0+0  +167+477
-0x201a07 (has no name): ()  1x1+0+0  +167+477
-0x201a06 (has no name): ()  1x1+0+0  +167+477
-0x201a05 (has no name): ()  1x1+0+0  +167+477
-0x201a04 (has no name): ()  1x1+0+0  +167+477
-0x201a03 (has no name): ()  1x1+0+0  +167+477
-0x201a02 (has no name): ()  1x1+0+0  +167+477
-0x201a01 (has no name): ()  1x1+0+0  +167+477
-0x201a00 (has no name): ()  1x1+0+0  +167+477
-0x2019ff (has no name): ()  1x1+0+0  +167+477
-0x2019fe (has no name): ()  1x1+0+0  +167+477
-0x2019fd (has no name): ()  1x1+0+0  +167+477
-0x2019fc (has no name): ()  1x1+0+0  +167+477
-0x2019fb (has no name): ()  1x1+0+0  +167+477
-0x2019fa (has no name): ()  1x1+0+0  +167+477
-0x201995 (has no name): ()  306x49+167+549  +167+549
+0x40008a (has no name): ()  1x1+-1+-1  +166+476
+0x201a58 (has no name): ()  1x1+0+0  +167+477
+0x201a57 (has no name): ()  1x1+0+0  +167+477
+0x201a56 (has no name): ()  1x1+0+0  +167+477
+0x201a55 (has no name): ()  1x1+0+0  +167+477
+0x201a54 (has no name): ()  1x1+0+0  +167+477
+0x201a53 (has no name): ()  1x1+0+0  +167+477
+0x201a52 (has no name): ()  1x1+0+0  +167+477
+0x201a51 (has no name): ()  1x1+0+0  +167+477
+0x201a50 (has no name): ()  1x1+0+0  +167+477
+0x201a4f (has no name): ()  1x1+0+0  +167+477
+0x201a4e (has no name): ()  1x1+0+0  +167+477
+0x201a4d (has no name): ()  1x1+0+0  +167+477
+0x201a4c (has no name): ()  1x1+0+0  +167+477
+0x201a4b (has no name): ()  1x1+0+0  +167+477
+0x201a4a (has no name): ()  1x1+0+0  +167+477
+0x201932 (has no name): ()  306x49+167+549  +167+549
 16 children:
 0x40000e "xfce4-panel": ("xfce4-panel" "Xfce4-panel")  306x49+0+0  +167+549
 1 child:
 0x40000f (has no name): ()  1x1+-1+-1  +166+548
-0x2019a4 (has no name): ()  1x1+0+0  +167+549
-0x2019a3 (has no name): ()  1x1+0+0  +167+549
-0x2019a2 (has no name): ()  1x1+0+0  +167+549
-0x2019a1 (has no name): ()  1x1+0+0  +167+549
-0x2019a0 (has no name): ()  1x1+0+0  +167+549
-0x20199f (has no name): ()  1x1+0+0  +167+549
-0x20199e (has no name): ()  1x1+0+0  +167+549
-0x20199d (has no name): ()  1x1+0+0  +167+549
-0x20199c (has no name): ()  1x1+0+0  +167+549
-0x20199b (has no name): ()  1x1+0+0  +167+549
-0x20199a (has no name): ()  1x1+0+0  +167+549
-0x201999 (has no name): ()  1x1+0+0  +167+549
-0x201998 (has no name): ()  1x1+0+0  +167+549
-0x201997 (has no name): ()  1x1+0+0  +167+549
+0x201941 (has no name): ()  1x1+0+0  +167+549
+0x201940 (has no name): ()  1x1+0+0  +167+549
+0x20193f (has no name): ()  1x1+0+0  +167+549
+0x20193e (has no name): ()  1x1+0+0  +167+549
+0x20193d (has no name): ()  1x1+0+0  +167+549
+0x20193c (has no name): ()  1x1+0+0  +167+549
+0x20193b (has no name): ()  1x1+0+0  +167+549
+0x20193a (has no name): ()  1x1+0+0  +167+549
+0x201939 (has no name): ()  1x1+0+0  +167+549
+0x201938 (has no name): ()  1x1+0+0  +167+549
+0x201937 (has no name): ()  1x1+0+0  +167+549
+0x201936 (has no name): ()  1x1+0+0  +167+549
+0x201935 (has no name): ()  1x1+0+0  +167+549
+0x201934 (has no name): ()  1x1+0+0  +167+549
 
-(xfconfd:160): xfconfd-WARNING **: 08:41:15.112: Name org.xfce.Xfconf lost on the message dbus, exiting.
+(xfconfd:160): xfconfd-WARNING **: 08:47:27.504: Name org.xfce.Xfconf lost on the message dbus, exiting.
 
-(thunar:202): thunar-WARNING **: 08:41:15.138: Name 'org.freedesktop.FileManager1' lost on the message dbus.
+(thunar:202): thunar-WARNING **: 08:47:27.528: Name 'org.xfce.FileManager' lost on the message dbus.
 
-(thunar:202): thunar-WARNING **: 08:41:15.143: Name 'org.xfce.FileManager' lost on the message dbus.
+(thunar:202): thunar-WARNING **: 08:47:27.538: Name 'org.freedesktop.FileManager1' lost on the message dbus.
 XFCE_PASS
+XFCE_WINDOWS_PASS ['Thunar', 'Xfce4-panel', 'Xfdesktop', 'Xfwm4']
