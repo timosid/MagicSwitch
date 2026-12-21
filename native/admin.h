@@ -68,7 +68,11 @@ static void prepare_admin(int storage,uid_t uid){
 }
 static void guest(uid_t uid,pid_t parent){
     (void)uid;
+#ifdef MS_DESKTOP
+    CHECK(unshare(CLONE_NEWNS|CLONE_NEWUTS|CLONE_NEWNET));
+#else
     CHECK(unshare(CLONE_NEWNS|CLONE_NEWUTS));
+#endif
     CHECK(mount(NULL,"/",NULL,MS_REC|MS_PRIVATE,NULL));
     CHECK(sethostname("debian",6));
     CHECK(fchdir(directory(AT_FDCWD,ROOT,0)));
@@ -86,6 +90,15 @@ static void guest(uid_t uid,pid_t parent){
     CHECK(mknod("zero",S_IFCHR|0666,makedev(1,5)));
     CHECK(mknod("random",S_IFCHR|0666,makedev(1,8)));
     CHECK(mknod("urandom",S_IFCHR|0666,makedev(1,9)));
+#ifdef MS_DESKTOP
+    CHECK(mkdir("shm",01777));
+    CHECK(mount("tmpfs","shm","tmpfs",MS_NODEV|MS_NOSUID|MS_NOEXEC,"size=64m,mode=1777"));
+    CHECK(fchdir(directory(top,"run",0)));
+    CHECK(mount("tmpfs",".","tmpfs",MS_NODEV|MS_NOSUID,"size=8m,mode=0755"));
+    CHECK(fchdir(directory(top,"run",0)));
+    bundle("surface.so",module_bytes,sizeof(module_bytes));
+    bundle("desktop.sh",script_bytes,sizeof(script_bytes));
+#endif
     umask(0022);
     CHECK(fchdir(top));CHECK(chroot("."));CHECK(chdir("/"));
     close_extra();
@@ -106,6 +119,11 @@ static void guest(uid_t uid,pid_t parent){
     for(int i=0;i<2;i++)REQUIRE(!(caps[i].effective|caps[i].permitted|caps[i].inheritable));
     REQUIRE(!getuid()&&!geteuid()&&!getgid()&&!getgroups(0,NULL));
     CHECK(restrict_calls());
+#ifdef MS_DESKTOP
+    REQUIRE(socket(AF_INET,SOCK_STREAM,0)<0&&errno==ENOSYS);
+    char *args[]={"/bin/dash","/run/desktop.sh",NULL};
+    char *env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","HOME=/root","LANG=C.UTF-8","USER=root","LOGNAME=root",NULL};
+#else
     REQUIRE(socket(AF_UNIX,SOCK_STREAM,0)<0&&errno==EAFNOSUPPORT);
     REQUIRE(kill(getpid(),0)<0&&errno==ENOSYS);
     CHECK(chdir("/root"));
@@ -113,5 +131,6 @@ static void guest(uid_t uid,pid_t parent){
     CHECK(write(1,ready,sizeof(ready)-1));
     char *args[]={"/bin/dash","+m","-i",NULL};
     char *env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","HOME=/root","LANG=C","TERM=dumb","PS1=debian# ",NULL};
+#endif
     execve(args[0],args,env);_exit(126);
 }

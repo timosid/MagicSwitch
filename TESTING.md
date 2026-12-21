@@ -1,5 +1,7 @@
 # Тестирование
 
+0.6.1. Проверка Local через python tests/local_apk.py out/local-unsigned.apk. Ручная проверка XFCE на выделенном ARM64 по docs/XFCE061.md. Не путать с отдельным графическим тестом 480×320.
+
 0.6.0. ./scripts/arm-test.ps1 -Admin проверяет отдельный профиль QEMU без сети. Обычный ./scripts/arm-test.ps1 выполняйте последовательно, они используют один initramfs. Тест телефона не автоматизирован. См. docs/ADMIN060.md.
 
 0.5.9. python tests/local_apk.py out/local-unsigned.apk проверяет ABI, каталог и комплект поставки. Ручной тест и ограничения в docs/LOCAL059.md. Разрешение владельца на тест 0.5.9 не переносится на будущие запуски.

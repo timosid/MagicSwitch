@@ -1,5 +1,7 @@
 # Сборка
 
+0.6.1. ./scripts/build-local.ps1 -Sign с MS_SESSION_KEY и MS_SESSION_PASSWORD создаёт out/MagicSwitch-Local-0.6.1.apk. Используются заголовки Weston из scripts/graphics.ps1. Сценарий и модуль 800×480 встраиваются scripts/embed-desktop.py.
+
 0.6.0. ./scripts/build-local.ps1 -Sign с MS_SESSION_KEY и MS_SESSION_PASSWORD создаёт out/MagicSwitch-Local-0.6.0.apk. Без подписи out/local-unsigned.apk. Для профиля администратора используется native/admin.c.
 
 0.5.9. PowerShell 7, JDK 17, SDK 35, NDK 27.2.12479018. ./scripts/build-local.ps1 создаёт out/local-unsigned.apk. Для -Sign укажите MS_SESSION_KEY и MS_SESSION_PASSWORD. Результат out/MagicSwitch-Local-0.5.9.apk. Комплект Weston отдельно по docs/LOCAL059.md.

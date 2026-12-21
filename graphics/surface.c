@@ -6,8 +6,13 @@
 #include "libweston-internal.h"
 #include "backend.h"
 
+#ifdef MS_XFCE
+#define W 800
+#define H 480
+#else
 #define W 480
 #define H 320
+#endif
 static struct weston_seat seat;
 static struct weston_output *output;
 static struct wl_listener frame;

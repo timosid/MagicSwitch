@@ -27,11 +27,11 @@ static int restrict_calls(void) {
             CLONE_NEWNET|CLONE_NEWPID|CLONE_NEWUTS|CLONE_NEWIPC|CLONE_NEWCGROUP,0,1),
         DENY(EPERM), BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW),
         // This guest only has a slave PTY and regular files. No TIOCSTI or group changes.
-        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_ioctl,0,14),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_ioctl,0,20),
         BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[1])),
         TTY(TCGETS),TTY(TCSETS),TTY(TCSETSW),TTY(TCSETSF),
-        TTY(TIOCGWINSZ),TTY(TIOCGPGRP),DENY(EPERM),
-#ifdef MS_ADMIN
+        TTY(TIOCGWINSZ),TTY(TIOCGPGRP),TTY(FIOCLEX),TTY(FIONBIO),TTY(FIONREAD),DENY(ENOTTY),
+#if defined(MS_ADMIN) && !defined(MS_GRAPHICS)
         BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socket,0,10),
         BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
         BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,AF_INET,2,0),
@@ -50,6 +50,9 @@ static int restrict_calls(void) {
         ALLOW(symlinkat),ALLOW(utimensat),ALLOW(renameat2),ALLOW(syncfs),
         ALLOW(getresuid),ALLOW(getresgid),ALLOW(getxattr),ALLOW(lgetxattr),ALLOW(fgetxattr),
         ALLOW(close_range),ALLOW(sendfile),ALLOW(copy_file_range),ALLOW(capget),
+#endif
+#ifdef MS_DESKTOP
+        ALLOW(setuid),ALLOW(setgid),ALLOW(setresgid),ALLOW(linkat),ALLOW(symlinkat),ALLOW(utimensat),ALLOW(renameat2),ALLOW(getxattr),ALLOW(lgetxattr),ALLOW(fgetxattr),ALLOW(close_range),ALLOW(capget),ALLOW(sendfile),ALLOW(copy_file_range),ALLOW(getitimer),ALLOW(getpriority),ALLOW(getcpu),
 #endif
 #ifdef MS_GRAPHICS
         // Filesystem socket names live under chroot, abstract names in the private network namespace.

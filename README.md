@@ -1,6 +1,6 @@
-# MagicSwitch 0.6.0 Local
+# MagicSwitch 0.6.1 Local
 
-[MagicSwitch Local 0.6.0](docs/ADMIN060.md) · [Скачать ARM64 APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.0). Отдельный записываемый Debian с UID 0, сетью и APT. Для доверенных стендов. Данные администратора переживают удаление APK.
+[MagicSwitch Local 0.6.1](docs/XFCE061.md) · [Скачать ARM64 APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.1). Локальный XFCE 4.20 через Weston и Xwayland в записываемом Debian администратора. Требуются su и установка пакетов через APT.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

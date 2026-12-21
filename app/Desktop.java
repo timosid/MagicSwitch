@@ -13,7 +13,8 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
 public final class Desktop extends Activity {
-    static final int W=480,H=320;
+    int W=480,H=320;
+    boolean xfce;
     static final AtomicBoolean active=new AtomicBoolean();
     final Handler ui=new Handler(Looper.getMainLooper());
     SurfaceView screen;
@@ -32,10 +33,12 @@ public final class Desktop extends Activity {
     void note(String msg){ui.post(()->status.setText(msg));}
     public void onCreate(Bundle b){
         super.onCreate(b);
+        xfce="org.magicswitch.local".equals(getPackageName())&&getIntent().getBooleanExtra("xfce",false);
+        if(xfce){W=800;H=480;}
         LinearLayout page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);page.setFitsSystemWindows(true);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(12),dp(32),dp(12),dp(36));
-        TextView title=new TextView(this);title.setText("Weston   /   480 × 320");title.setTextSize(22);
+        TextView title=new TextView(this);title.setText(xfce?"XFCE   /   800 × 480":"Weston   /   480 × 320");title.setTextSize(22);
         title.setTextColor(Color.WHITE);page.addView(title);
         status=new TextView(this);status.setTextColor(0xff80efd5);status.setTextSize(14);status.setMaxLines(3);
         status.setText("Debian · Pixman · "+(GuestSession.bench()?"AVD x86_64":"ARM64"));
@@ -52,12 +55,12 @@ public final class Desktop extends Activity {
         bar.addView(button("↵",()->key(28)));page.addView(bar);
         toggle=button("Запустить",()->{
             if(current!=null){current.stop();return;}
-            new AlertDialog.Builder(this).setTitle("Открыть Weston?")
-            .setMessage("Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
+            new AlertDialog.Builder(this).setTitle(xfce?"Открыть XFCE в Debian?":"Открыть Weston?")
+            .setMessage(xfce?"Записываемый Debian UID 0. Сеть выключена, PID общие. Сначала установите пакеты через APT. Остановка прерывает приложения.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
             .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->startDesktop()).show();
         });
         try{
-            if(GuiTree.external(this)){
+            if(!xfce&&GuiTree.external(this)){
                 status.setText("Lab · только стенд · weston-"+GuiTree.arch()+".msraw");
                 page.addView(button("Импорт Weston",()->startActivityForResult(new android.content.Intent(
                     android.content.Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(android.content.Intent.CATEGORY_OPENABLE),5)));
@@ -159,7 +162,7 @@ public final class Desktop extends Activity {
                 if(getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)<20 ||
                     getSystemService(PowerManager.class).getCurrentThermalStatus()>=3)throw new IOException("Заряд или нагрев");
                 note("Проверка графического окружения…");
-                GuiTree.prepare(Desktop.this);
+                if(!xfce)GuiTree.prepare(Desktop.this);
                 if(cancelled)return;
                 ui.postDelayed(timeout,GuestSession.bench()?360000:60000);
                 InputStream from; OutputStream to;
@@ -174,7 +177,7 @@ public final class Desktop extends Activity {
                     String lib=getApplicationInfo().nativeLibraryDir;
                     if(!lib.matches("/data/app/[a-zA-Z0-9_./=+~-]+"))throw new IOException("Путь к помощнику");
                     note("Ожидание разрешения su…");
-                    launcher=new ProcessBuilder("su","-c","exec "+lib+"/libmsgui.so").redirectErrorStream(true).start();
+                    launcher=new ProcessBuilder("su","-c","exec "+lib+(xfce?"/libmsdesktop.so":"/libmsgui.so")).redirectErrorStream(true).start();
                     from=launcher.getInputStream();to=launcher.getOutputStream();
                 }
                 if(cancelled)return;
