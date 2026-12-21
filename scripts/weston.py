@@ -42,8 +42,9 @@ with open("out/weston-initrd","wb") as out:
     entry("TRAILER!!!",0,b"")
 cmd=[".local/qemu/qemu-system-aarch64.exe","-machine","virt","-cpu","cortex-a72","-accel","tcg","-m","2048","-nodefaults","-display","none","-nic","none","-monitor","none","-serial","stdio","-no-reboot","-kernel",str(kernel),"-initrd","out/weston-initrd","-append","console=ttyAMA0 rdinit=/init panic=1 quiet"]
 frames=[]
+windows=set()
 with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL) as vm:
-    timer=threading.Timer(310,vm.kill)
+    timer=threading.Timer(480,vm.kill)
     timer.start()
     try:
         for line in vm.stdout:
@@ -55,7 +56,8 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                     if len(data)>3000000:raise ValueError("frame too large")
                 png=base64.b64decode(data,validate=True)
                 if xfce:
-                    import struct
+                    import struct, gzip
+                    png=gzip.decompress(png)
                     header=struct.unpack(">25I",png[:100])
                     P("out/xfce.xwd").write_bytes(png)
                     if (header[4],header[5],header[7],header[12])!=(640,480,0,2560):raise ValueError(header)
@@ -74,12 +76,18 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                 P("out/weston-%d.png"%len(frames)).write_bytes(png)
                 print("FRAME",len(frames),img.size,hashlib.sha256(png).hexdigest())
             else:
+                if xfce and line.startswith(b'0x'):
+                    for name in (b'Xfwm4',b'Xfce4-panel',b'Xfdesktop',b'Thunar'):
+                        if name in line:windows.add(name)
                 print(line.decode(errors="replace").strip(),flush=True)
                 if line.strip()==(b"XFCE_PASS" if xfce else b"WESTON_PASS"):break
         else:raise SystemExit("Weston failed or timed out")
     finally:
         timer.cancel()
         vm.kill()
-if xfce and len(frames)==1:sys.exit(0)
+if xfce:
+    if len(frames)!=1 or len(windows)!=4:raise SystemExit("Missing XFCE windows or frame")
+    print("XFCE_WINDOWS_PASS",sorted(n.decode() for n in windows))
+    sys.exit(0)
 if len(frames)!=2 or not ImageChops.difference(*frames).getbbox():raise SystemExit("No motion")
 print("WESTON_FRAMES_PASS")

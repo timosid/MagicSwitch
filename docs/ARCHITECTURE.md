@@ -1,4 +1,6 @@
-# Архитектура 0.4
+# Архитектура 0.5
+
+[Weston, Android Surface и профиль графической сессии](SURFACE.md).
 
 ## Android
 

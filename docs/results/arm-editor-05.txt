@@ -1,0 +1,10 @@
+
+MS05F 0
+
+MS05F 0
+
+MS05F 4
+
+MS05F 4
+Editor ink pixels 0 67
+GUI_PASS

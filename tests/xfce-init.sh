@@ -21,7 +21,7 @@ glib-compile-schemas /usr/share/glib-2.0/schemas'
 chroot --userspec=10148:10148 /guest /bin/sh /tmp/demo >/guest/tmp/session.log 2>&1 || { cat /guest/tmp/session.log; exit 1; }
 cat /guest/tmp/session.log
 echo MS_FRAME_BEGIN
-base64 /guest/tmp/screen.xwd
+gzip -c /guest/tmp/screen.xwd | base64
 echo MS_FRAME_END
 echo XFCE_PASS
 exec sleep infinity

@@ -1,5 +1,5 @@
 """Exercise the actual Android helper, its filter and graphics protocol on isolated ARM64."""
-import gzip,struct,os
+import gzip,struct,os,zipfile,io
 from pathlib import Path
 import subprocess,threading,hashlib
 from PIL import Image
@@ -22,7 +22,11 @@ with open("out/gui-initrd","wb") as out:
         entry(name,0o40755,uid=10148)
         dirs.add(name)
     directory(base+"tmp")
-    with gzip.open("out/gui-arm64.ms") as arc:
+    with zipfile.ZipFile("MagicSwitch.apk") as apk:
+        payload=apk.read("assets/arm64.ms")
+        if hashlib.sha256(payload).hexdigest()!=apk.read("assets/arm64.sha").decode():
+            raise ValueError("APK payload SHA-256")
+    with gzip.open(io.BytesIO(payload)) as arc:
         magic,count=struct.unpack(">II",arc.read(8))
         for _ in range(count):
             n=int.from_bytes(arc.read(2),'big')
@@ -47,14 +51,19 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                 im.save("out/gui-%d.png"%len(shots))
                 shots.append(im)
                 if len(shots)==4:break
-                time.sleep(2)
+                time.sleep(4)
                 if len(shots)==2:
                     for m in [(1,1,125,175),(1,2,125,175),(2,30,1,0),(2,30,0,0)]:
                         vm.stdin.write(struct.pack('>BBHHH',*m,0));vm.stdin.flush()
                         time.sleep(.15)
                 vm.stdin.write(bytes([3])+bytes(7));vm.stdin.flush()
         else:raise SystemExit("No complete output")
-        if shots[1].tobytes()==shots[-1].tobytes():raise SystemExit("No input response")
+        def ink(im):
+            return sum(im.getpixel((x,y))[0]<175 for x in range(120,206) for y in range(155,195))
+        before,after=ink(shots[1]),ink(shots[-1])
+        print("Editor ink pixels",before,after)
+        if after<=before+25 or line.strip()!=b"MS05F 4":
+            raise SystemExit("Editor did not show a new character after four input events")
         print('GUI_PASS')
     finally:
         timer.cancel()
