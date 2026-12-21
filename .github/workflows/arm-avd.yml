@@ -1,0 +1,45 @@
+name: ARM64 AVD diagnostics
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Prepare the disposable SDK and verify the published diagnostic APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            sdkmanager --install "ndk;27.2.12479018"
+          fi
+          sdk="$RUNNER_TEMP/arm-sdk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "MS_TEST_SDK=$sdk" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          mkdir -p "$sdk/system-images/android-35/default" out
+          ln -s "$ANDROID_HOME/platform-tools" "$sdk/platform-tools"
+          curl --retry 2 -fsSL --proto '=https' -o "$sdk/emulator.zip" \
+            https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip
+          echo "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26  $sdk/emulator.zip" | sha256sum --check
+          unzip -q "$sdk/emulator.zip" -d "$sdk"
+          curl --retry 2 -fsSL --proto '=https' -o "$sdk/arm.zip" \
+            https://dl.google.com/android/repository/sys-img/android/arm64-v8a-35_r02.zip
+          echo "1e6ae4fca6449c07278a333311f0ef29c5101d1e3e18ba48fbe9bd2dc5006926  $sdk/arm.zip" | sha256sum --check
+          unzip -q "$sdk/arm.zip" -d "$sdk/system-images/android-35/default"
+          apk=MagicSwitch-RootProbe-0.5.3.apk
+          curl --retry 2 -fsSL --proto '=https' -o "out/$apk" \
+            "https://github.com/timosid/MagicSwitch/releases/download/v0.5.3/$apk"
+          echo "6b780c46210ec3f436e5559f6233cd82bee451345c3096ceaa453b365f4cbd78  out/$apk" | sha256sum --check
+      - name: Boot the ARM64 AVD and run the supervision and Root Probe tests
+        run: python3 -u scripts/arm-avd-ci.py

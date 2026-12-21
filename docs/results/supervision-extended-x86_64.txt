@@ -1,0 +1,62 @@
+AOSP_API35 x86_64 userdebug uid=2000 SELinux=Enforcing
+RUN 1
+TREE_PASS stop reaped=3 sentinel=alive
+TREE_PASS controller_crash reaped=3 sentinel=alive
+TREE_PASS leader_exit reaped=3 sentinel=alive
+TREE_PASS guard_crash reaped=3 sentinel=alive
+TREE_PASS leader_stopped reaped=3 sentinel=alive
+START_CANCEL eof isolated_child=1 group_signal=0
+START_CANCEL timeout isolated_child=1 group_signal=0
+WRITER_LEAK pidfd_exit=1 eof_before_close=0 eof_after_close=1
+LIMIT_CONFIRMED double_loss leader_exit=1 survivors=2 harness_reaped=3
+FIXED_WORKERS double_loss survivors=0 fork_denied=3 harness_reaped=3
+HARNESS_CLEAN children=0 fd_delta=0
+RUN 2
+TREE_PASS stop reaped=3 sentinel=alive
+TREE_PASS controller_crash reaped=3 sentinel=alive
+TREE_PASS leader_exit reaped=3 sentinel=alive
+TREE_PASS guard_crash reaped=3 sentinel=alive
+TREE_PASS leader_stopped reaped=3 sentinel=alive
+START_CANCEL eof isolated_child=1 group_signal=0
+START_CANCEL timeout isolated_child=1 group_signal=0
+WRITER_LEAK pidfd_exit=1 eof_before_close=0 eof_after_close=1
+LIMIT_CONFIRMED double_loss leader_exit=1 survivors=2 harness_reaped=3
+FIXED_WORKERS double_loss survivors=0 fork_denied=3 harness_reaped=3
+HARNESS_CLEAN children=0 fd_delta=0
+RUN 3
+TREE_PASS stop reaped=3 sentinel=alive
+TREE_PASS controller_crash reaped=3 sentinel=alive
+TREE_PASS leader_exit reaped=3 sentinel=alive
+TREE_PASS guard_crash reaped=3 sentinel=alive
+TREE_PASS leader_stopped reaped=3 sentinel=alive
+START_CANCEL eof isolated_child=1 group_signal=0
+START_CANCEL timeout isolated_child=1 group_signal=0
+WRITER_LEAK pidfd_exit=1 eof_before_close=0 eof_after_close=1
+LIMIT_CONFIRMED double_loss leader_exit=1 survivors=2 harness_reaped=3
+FIXED_WORKERS double_loss survivors=0 fork_denied=3 harness_reaped=3
+HARNESS_CLEAN children=0 fd_delta=0
+RUN 4
+TREE_PASS stop reaped=3 sentinel=alive
+TREE_PASS controller_crash reaped=3 sentinel=alive
+TREE_PASS leader_exit reaped=3 sentinel=alive
+TREE_PASS guard_crash reaped=3 sentinel=alive
+TREE_PASS leader_stopped reaped=3 sentinel=alive
+START_CANCEL eof isolated_child=1 group_signal=0
+START_CANCEL timeout isolated_child=1 group_signal=0
+WRITER_LEAK pidfd_exit=1 eof_before_close=0 eof_after_close=1
+LIMIT_CONFIRMED double_loss leader_exit=1 survivors=2 harness_reaped=3
+FIXED_WORKERS double_loss survivors=0 fork_denied=3 harness_reaped=3
+HARNESS_CLEAN children=0 fd_delta=0
+RUN 5
+TREE_PASS stop reaped=3 sentinel=alive
+TREE_PASS controller_crash reaped=3 sentinel=alive
+TREE_PASS leader_exit reaped=3 sentinel=alive
+TREE_PASS guard_crash reaped=3 sentinel=alive
+TREE_PASS leader_stopped reaped=3 sentinel=alive
+START_CANCEL eof isolated_child=1 group_signal=0
+START_CANCEL timeout isolated_child=1 group_signal=0
+WRITER_LEAK pidfd_exit=1 eof_before_close=0 eof_after_close=1
+LIMIT_CONFIRMED double_loss leader_exit=1 survivors=2 harness_reaped=3
+FIXED_WORKERS double_loss survivors=0 fork_denied=3 harness_reaped=3
+HARNESS_CLEAN children=0 fd_delta=0
+SYSTEM_SERVER_PID_UNCHANGED SELINUX_UNCHANGED
