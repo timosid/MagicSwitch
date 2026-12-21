@@ -3,9 +3,21 @@ package org.magicswitch.probe;
 import java.util.*;
 
 final class Policy {
-    static final String[] REQUIRED={"mnt","net","uts","ipc","pid","chroot","nnp","drop","paths","seccomp"};
+    static final String[] REQUIRED={"mnt","net","uts","ipc","pid","chroot","nnp","drop","paths","seccomp","signal_filter","unix_filter"};
     static final String[] BOOT={"ro.boot.verifiedbootstate","ro.boot.veritymode","ro.boot.vbmeta.device_state","ro.boot.flash.locked"};
     static final String[] VALUES={"green","enforcing","locked","1"};
+    static String failure(String step,Exception e){
+        if("DIRECTORY".equals(step))return "DIRECTORY_ERROR";
+        if("CHECK_USER".equals(step))return "USER_PATH_ERROR";
+        if("SU_START".equals(step)){
+            String message=String.valueOf(e.getMessage());
+            if(message.matches("(?s).*error=2([^0-9].*|$)"))return "SU_NOT_FOUND";
+            if(message.matches("(?s).*error=13([^0-9].*|$)"))return "SU_PERMISSION_DENIED";
+            return "SU_START_ERROR";
+        }
+        if("SU_WAIT".equals(step))return "SU_WAIT_ERROR";
+        return "IO_ERROR";
+    }
     static String command(String dir){
         if(!dir.matches("/data/app/[A-Za-z0-9_~=+.-]+/org[.]magicswitch[.]probe-[A-Za-z0-9_~=+-]+/lib/(arm64|x86_64)") &&
            !dir.matches("/data/app/org[.]magicswitch[.]probe-[A-Za-z0-9_~=+-]+/lib/(arm64|x86_64)"))
@@ -15,7 +27,7 @@ final class Policy {
     }
     static Map<String,String> parse(String text){
         String[] lines=text.replace("\r\n","\n").split("\n",-1);
-        if(text.length()>4096||lines.length<4||!lines[0].equals("MS_PROBE_052")||
+        if(text.length()>4096||lines.length<4||!lines[0].equals("MS_PROBE_053")||
            !lines[1].equals("uid=0")||!lines[lines.length-2].equals("MS_PROBE_END")||
            !lines[lines.length-1].isEmpty())throw new IllegalArgumentException("Incomplete");
         Map<String,String> out=new LinkedHashMap<>();
@@ -31,6 +43,10 @@ final class Policy {
                 case "gpu":ok=v.matches("UNKNOWN|(?i:Adreno[ a-zA-Z0-9()._-]{1,48})");break;
                 case "kgsl":ok=v.matches("VISIBLE|UNKNOWN");break;
                 case "effective":ok=v.matches("[0-9a-f]{16}");break;
+                case "pid":case "ipc":ok=v.matches("PASS|KERNEL_DISABLED|ERR_[1-9][0-9]{0,3}");break;
+                case "CONFIG_PID_NS":case "CONFIG_IPC_NS":case "CONFIG_SYSVIPC":case "CONFIG_POSIX_MQUEUE":
+                case "CONFIG_CGROUP_PIDS":case "CONFIG_USER_NS":case "CONFIG_SECCOMP_FILTER":
+                    ok=v.matches("ON|OFF|UNKNOWN");break;
                 default:ok=(Arrays.asList(REQUIRED).contains(k)||k.matches("owner|directory|capget"))&&
                            v.matches("PASS|ERR_[1-9][0-9]{0,3}");
             }
@@ -51,6 +67,9 @@ final class Policy {
         if(!"0".equals(m.get("uid")))return "BLOCKED";
         if(!"ENFORCING".equals(m.get("selinux")))return "BLOCKED";
         for(int i=0;i<BOOT.length;i++)if(!VALUES[i].equals(m.get(BOOT[i])))return "BLOCKED";
+        if("OFF".equals(m.get("CONFIG_PID_NS"))||"OFF".equals(m.get("CONFIG_IPC_NS"))||
+           "OFF".equals(m.get("CONFIG_SECCOMP_FILTER"))||
+           ("OFF".equals(m.get("CONFIG_SYSVIPC"))&&"OFF".equals(m.get("CONFIG_POSIX_MQUEUE"))))return "BLOCKED";
         for(String k:REQUIRED)if(!"PASS".equals(m.get(k)))return "BLOCKED";
         for(String v:m.values())if(v.startsWith("ERR_"))return "BLOCKED";
         String mask=m.get("effective");

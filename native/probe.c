@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <zlib.h>
 #include "profile.h"
 
 // One disposable process. No commands, imported paths, mounts or guest executables.
@@ -37,6 +38,36 @@ static void field(const char *key,const char *path,int selinux){
     s[strcspn(s,"\r\n")]=0;
     if(selinux)printf("%s=%s\n",key,!strcmp(s,"1")?"ENFORCING":!strcmp(s,"0")?"PERMISSIVE":"UNKNOWN");
     else printf("%s=%s\n",key,n>0 && n<127 && *s && strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_:-., ")==strlen(s)?s:"UNKNOWN");
+}
+// Read only kernel build switches. Never consume a config from the caller.
+enum { PID_NS, IPC_NS, SYSVIPC, POSIX_MQUEUE, CGROUP_PIDS, USER_NS, SECCOMP_FILTER, COUNT };
+static const char *const keys[COUNT]={"PID_NS","IPC_NS","SYSVIPC","POSIX_MQUEUE","CGROUP_PIDS","USER_NS","SECCOMP_FILTER"};
+static int config[COUNT];
+static void read_config(void){
+    gzFile f=gzopen("/proc/config.gz","rb");
+    if(f){
+        char line[512];
+        size_t bytes=0;
+        while(gzgets(f,line,sizeof(line))){
+            bytes+=strlen(line);
+            if(bytes>2097152)break;
+            line[strcspn(line,"\r\n")]=0;
+            const char *key;
+            int value;
+            if(!strncmp(line,"CONFIG_",7)){key=line+7;value=1;}
+            else if(!strncmp(line,"# CONFIG_",9)){key=line+9;value=-1;}
+            else continue;
+            for(int i=0;i<COUNT;i++){
+                size_t n=strlen(keys[i]);
+                if(!strncmp(key,keys[i],n)&&!strcmp(key+n,value>0?"=y":" is not set"))
+                    config[i]=value;
+            }
+        }
+        int complete=gzeof(f);
+        if(gzclose(f)!=Z_OK||!complete||bytes>2097152)memset(config,0,sizeof(config));
+    }
+    for(int i=0;i<COUNT;i++)
+        printf("CONFIG_%s=%s\n",keys[i],config[i]>0?"ON":config[i]<0?"OFF":"UNKNOWN");
 }
 static void ns(const char *key,const char *node,int flags){
     struct stat a,b;
@@ -72,7 +103,7 @@ int main(int argc,char **argv){
     if(argc!=1||getuid()!=0||geteuid()!=0)return 77;
     alarm(12);
     setvbuf(stdout,NULL,_IONBF,0);
-    puts("MS_PROBE_052");
+    puts("MS_PROBE_053");
     puts("uid=0");
     field("selinux","/sys/fs/selinux/enforce",1);
     field("context","/proc/self/attr/current",0);
@@ -83,11 +114,15 @@ int main(int argc,char **argv){
     struct __user_cap_data_struct caps[2]={{0}};
     STEP("capget",syscall(__NR_capget,&h,caps));
     printf("effective=%08x%08x\n",caps[1].effective,caps[0].effective);
+    read_config();
     ns("mnt","/proc/self/ns/mnt",CLONE_NEWNS);
     ns("net","/proc/self/ns/net",CLONE_NEWNET);
     ns("uts","/proc/self/ns/uts",CLONE_NEWUTS);
-    ns("ipc","/proc/self/ns/ipc",CLONE_NEWIPC);
-    pid_check();
+    if(config[IPC_NS]<0||(config[IPC_NS]==0&&config[SYSVIPC]<0&&config[POSIX_MQUEUE]<0))
+        puts("ipc=KERNEL_DISABLED");
+    else ns("ipc","/proc/self/ns/ipc",CLONE_NEWIPC);
+    if(config[PID_NS]<0)puts("pid=KERNEL_DISABLED");
+    else pid_check();
     const int flags=O_DIRECTORY|O_RDONLY|O_CLOEXEC|O_NOFOLLOW;
     int base=open(APP,flags);
     STEP("directory",base);
@@ -129,7 +164,15 @@ int main(int argc,char **argv){
     for(size_t i=0;i<sizeof(hidden)/sizeof(*hidden);i++)
         if(fstatat(AT_FDCWD,hidden[i],&st,AT_SYMLINK_NOFOLLOW)!=-1||errno!=ENOENT)return finish("paths",EIO);
     puts("paths=PASS");
+    // Signal 0 checks permission only. The target is always this helper.
+    pid_t self=getpid();
+    int baseline=kill(self,0);
     STEP("seccomp",restrict_calls());
+    result("signal_filter",baseline==0&&kill(self,0)==-1&&errno==ENOSYS?0:EIO);
+    int pair[2];
+    int rc=socketpair(AF_UNIX,SOCK_STREAM,0,pair);
+    result("unix_filter",rc==-1&&errno==ENOSYS?0:EIO);
+    if(rc==0){close(pair[0]);close(pair[1]);}
     if(socket(AF_INET,SOCK_STREAM,0)!=-1||errno!=ENOSYS)return finish("seccomp",EIO);
     return finish("seccomp",0);
 }

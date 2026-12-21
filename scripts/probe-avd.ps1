@@ -4,7 +4,7 @@ Set-Location "$PSScriptRoot/.."
 if($Serial -notmatch '^emulator-[0-9]+$'){throw "Emulator required"}
 $sdk=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{"$PWD/.local/sdk"}
 $adb="$sdk/platform-tools/adb.exe"
-$apk="out/MagicSwitch-RootProbe-0.5.2.apk"
+$apk="out/MagicSwitch-RootProbe-0.5.3.apk"
 function Invoke-ProbeAdb {
     & $adb -s $Serial @args
     if($LASTEXITCODE){throw "AVD command failed"}
@@ -31,17 +31,21 @@ try {
 if((Invoke-ProbeAdb shell sha256sum $native) -notmatch "^$digest "){throw "Helper mismatch"}
 Invoke-ProbeAdb shell am start -W -n org.magicswitch.probe/.Probe
 Start-Sleep 8
+$appPid=Invoke-ProbeAdb shell pidof org.magicswitch.probe
+if($appPid -notmatch '^[0-9]+$'){throw "Probe activity exited after launch"}
 & $adb -s $Serial shell $native
 if($LASTEXITCODE -ne 77){throw "Expected explicit rejection of non-root helper invocation"}
 Write-Host "NON_ROOT_DENIED"
 $report=Invoke-ProbeAdb shell su 0 $native
 $report | Tee-Object out/probe-avd.txt
+if((Invoke-ProbeAdb shell pidof org.magicswitch.probe) -ne $appPid){throw "Probe process changed"}
+Write-Host "PROBE_APP_ALIVE"
 $after=Read-ProbeHost
 if(Compare-Object $before $after){throw "Host state changed"}
 if((Invoke-ProbeAdb shell 'ps -A | grep -E "libmsprobe|libmsguest|libmsgui|ms-translate|weston" || echo CLEAN') -ne 'CLEAN'){throw "Unexpected process"}
 Write-Host "HOST_UNCHANGED NO_GUEST_PROCESS"
-if($report[0] -ne "MS_PROBE_052" -or $report[-1] -ne "MS_PROBE_END"){throw "Incomplete report"}
-foreach($k in 'mnt','net','uts','chroot','nnp','drop','paths','seccomp'){
+if($report[0] -ne "MS_PROBE_053" -or $report[-1] -ne "MS_PROBE_END"){throw "Incomplete report"}
+foreach($k in 'mnt','net','uts','chroot','nnp','drop','paths','seccomp','signal_filter','unix_filter'){
     if("$k=PASS" -cnotin $report){throw "Blocked check $k"}
 }
 if("pid=PASS" -cnotin $report -or "ipc=PASS" -cnotin $report){

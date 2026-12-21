@@ -13,7 +13,7 @@ RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/code.jar"
 RunTool "$b/aapt2.exe" link -I $a --manifest app/probe/AndroidManifest.xml -o "$dir/base.apk"
 & ./scripts/probe-native.ps1 $dir
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir lib
-$apk="out/MagicSwitch-RootProbe-0.5.2.apk"
+$apk="out/MagicSwitch-RootProbe-0.5.3.apk"
 RunTool "$b/zipalign.exe" -P 16 -f 4 "$dir/base.apk" "$dir/aligned.apk"
 if($Sign){
     if(!$env:MS_PROBE_KEY -or !$env:MS_PROBE_PASSWORD){throw "Missing signing key or password"}

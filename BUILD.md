@@ -42,3 +42,7 @@ MIT в корне относится к авторскому коду MagicSwitc
 ## 0.5.2 · Root Probe
 
 PowerShell 7, JDK 17, Python 3, Android SDK 35, build-tools 35.0.0 и NDK 27.2.12479018. Команда ./scripts/build-probe.ps1 создаёт out/probe-unsigned.apk, компилирует оба ABI и проверяет состав APK и импорты ELF. Вариант -Sign читает MS_PROBE_KEY (путь к хранилищу с единственным ключом) и MS_PROBE_PASSWORD (общий пароль хранилища и ключа) из среды. Результат out/MagicSwitch-RootProbe-0.5.2.apk. Ключи и пароли не включаются в Git. Сборка не использует графические пакеты или rootfs.
+
+## 0.5.3 · Root Probe
+
+Сценарий scripts/build-probe.ps1 сохраняет прежний интерфейс подписи и формирует out/MagicSwitch-RootProbe-0.5.3.apk с параметром -Sign. Для чтения /proc/config.gz используется системная libz из Android NDK. Запустите scripts/probe-test.ps1 и tests/probe_apk.py (проверка APK автоматически включена в сборку).
