@@ -1,0 +1,7 @@
+ACTIVITY_PASS API 35 x86_64
+IMPORT_PASS
+Распаковка · 1000
+Распаковка · 2000
+Распаковка · 3000
+ROOTFS_PASS 3268
+ANDROID_PASS

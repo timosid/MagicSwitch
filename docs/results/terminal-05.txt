@@ -1,0 +1,73 @@
+TERMINAL_OPEN
+SHELL_READY
+Ожидание помощника AVD…
+MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp pty home-noexec
+
+printf 'MS_SHELL_%s\n' READY
+
+debian$ MS_SHELL_READY
+
+debian$ test -t 0 && test -t 1 && test -t 2 && echo PTY_$((20+22))
+
+PTY_42
+
+debian$ /ms-translate /usr/bin/stty size
+
+24 80
+
+debian$ echo RAW_$((40+2))
+
+RAW_42
+
+debian$ echo UNFINISHED^C
+
+debian$ echo INTERRUPT_$((41+1))
+
+INTERRUPT_42
+
+debian$ . /etc/os-release; echo OS=$ID-$VERSION_ID; echo 42 > /tmp/answer; read x < /tmp/answer; echo RESULT=$x
+
+OS=debian-13
+
+RESULT=42
+
+debian$ if test ! -e /data && test ! -e /proc/self && test ! -e /dev/block; then echo ISOLATION_$x; fi
+
+ISOLATION_42
+
+debian$ /ms-translate /usr/bin/dpkg --print-architecture
+
+arm64
+
+/ms-translate /usr/bin/uname -m
+
+debian$ aarch64
+
+if (echo hi > /etc/ms-test) 2>/tmp/errors; then echo BAD; else echo RO_$x; fi
+
+debian$ RO_42
+
+debian$ test "$HOME" = /home && echo $x > ~/ms-test-3ea2fd81f1 && echo SAVED_$x
+
+SAVED_42
+
+debian$
+TERMINAL_OPEN_2
+Ожидание помощника AVD…
+MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp pty home-noexec
+
+printf 'MS_SHELL_%s\n' READY
+
+debian$ MS_SHELL_READY
+
+debian$ read y < ~/ms-test-3ea2fd81f1 && test ! -e /tmp/answer && echo RESTORED_$y
+
+RESTORED_42
+
+debian$ /ms-translate /usr/bin/rm ~/ms-test-3ea2fd81f1 && echo CLEAN_$y
+
+CLEAN_42
+
+debian$
+TERMINAL_PASS
+NO_GUEST_PROCESS
