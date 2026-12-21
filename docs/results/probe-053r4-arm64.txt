@@ -1,0 +1,55 @@
+PROBE_AVD API35 userdebug arm64-v8a
+Performing Streamed Install
+Success
+Starting: Intent { cmp=org.magicswitch.probe/.Probe }
+Status: ok
+LaunchState: COLD
+Activity: org.magicswitch.probe/.Probe
+TotalTime: 19671
+WaitTime: 19694
+Complete
+MS_PREFLIGHT revision=4
+MS_PREFLIGHT files_layout=USER_0
+MS_PREFLIGHT canonical_layout=DATA_ALIAS
+MS_PREFLIGHT storage_check=PASS
+MS_PREFLIGHT step=READY
+MS_PREFLIGHT root=NOT_REQUESTED
+MS_PREFLIGHT result=NOT_TESTED
+NON_ROOT_DENIED
+MS_PROBE_053
+uid=0
+selinux=ENFORCING
+context=u:r:su:s0
+gpu=UNKNOWN
+kgsl=UNKNOWN
+effective=000001ffffffffff
+CONFIG_PID_NS=OFF
+CONFIG_IPC_NS=UNKNOWN
+CONFIG_SYSVIPC=OFF
+CONFIG_POSIX_MQUEUE=OFF
+CONFIG_CGROUP_PIDS=OFF
+CONFIG_USER_NS=OFF
+CONFIG_SECCOMP_FILTER=ON
+pidfd_open=PASS
+pidfd_signal0=PASS
+child_mnt=PASS
+pidfd_exit=PASS
+child_reap=PASS
+pipe_eof=PASS
+mnt=PASS
+net=PASS
+uts=PASS
+ipc=KERNEL_DISABLED
+pid=KERNEL_DISABLED
+chroot=PASS
+nnp=PASS
+drop=PASS
+paths=PASS
+signal_filter=PASS
+unix_filter=PASS
+seccomp=PASS
+MS_PROBE_END
+PROBE_APP_ALIVE
+HOST_UNCHANGED NO_GUEST_PROCESS
+ISOLATION_BLOCKED PID_OR_IPC_UNCONFIRMED
+AVD_DIAGNOSTIC_COMPLETED
