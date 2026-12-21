@@ -22,6 +22,7 @@ jobs:
       - run: ./scripts/fixtures.ps1
       - run: ./scripts/test.ps1
       - run: ./scripts/probe-test.ps1
+      - run: ./scripts/supervision-test.ps1 -BuildOnly
       - run: ./scripts/build-probe.ps1
       - run: ./scripts/build-inspect.ps1
       - run: ./scripts/build-lab.ps1

@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <grp.h>
 #include <linux/capability.h>
+#include <poll.h>
 #include <pty.h>
 #include <sched.h>
 #include <signal.h>
@@ -18,7 +19,7 @@
 #include <zlib.h>
 #include "profile.h"
 
-// One disposable process. No commands, imported paths, mounts or guest executables.
+// One-shot helper. No commands, imported paths, mounts or guest executables.
 #define APP "/data/user/0/org.magicswitch.probe"
 static void result(const char *key,int err){
     if(err)printf("%s=ERR_%d\n",key,err);
@@ -83,6 +84,63 @@ static void pid_check(void){
     if(p<0||waitpid(p,&status,0)<0){result("pid",errno);return;}
     result("pid",WIFEXITED(status)&&WEXITSTATUS(status)==0?0:EIO);
 }
+// Exercise the shared-PID supervision primitives on one child only. No process
+// enumeration and no signals delivered. This is independent of the PID NS test.
+static void child_check(void){
+    int gate[2],ready[2];
+    if(pipe2(gate,O_CLOEXEC)<0){result("child_setup",errno);return;}
+    if(pipe2(ready,O_CLOEXEC)<0){
+        result("child_setup",errno);close(gate[0]);close(gate[1]);return;
+    }
+    // Keep an exited child waitable until waitpid, even if su ignored SIGCHLD.
+    const struct sigaction action={.sa_handler=SIG_DFL};
+    pid_t pid=sigaction(SIGCHLD,&action,NULL)<0?-1:fork();
+    if(pid==0){
+        close(ready[0]);close(gate[1]);
+        int err=unshare(CLONE_NEWNS)<0?errno:0;
+        if(write(ready[1],&err,sizeof(err))!=(ssize_t)sizeof(err))_exit(2);
+        close(ready[1]);
+        // EOF also occurs if the supervisor unexpectedly exits.
+        struct pollfd p={.fd=gate[0],.events=POLLIN};
+        char byte;
+        _exit(poll(&p,1,4000)==1&&(p.revents&POLLHUP)&&read(gate[0],&byte,1)==0?0:3);
+    }
+    if(pid<0){
+        result("child_setup",errno);
+        close(ready[0]);close(ready[1]);close(gate[0]);close(gate[1]);return;
+    }
+    close(ready[1]);close(gate[0]);
+    int err=0;
+    struct pollfd handshake={.fd=ready[0],.events=POLLIN};
+    if(poll(&handshake,1,3000)!=1||read(ready[0],&err,sizeof(err))!=(ssize_t)sizeof(err))
+        err=EIO;
+    close(ready[0]);
+    int fd=(int)syscall(__NR_pidfd_open,pid,0);
+    result("pidfd_open",fd<0?errno:0);
+    if(fd>=0){
+        result("pidfd_signal0",syscall(__NR_pidfd_send_signal,fd,0,NULL,0)<0?errno:0);
+        if(!err){
+            char name[64];
+            snprintf(name,sizeof(name),"/proc/%d/ns/mnt",pid);
+            struct stat self,child;
+            if(stat("/proc/self/ns/mnt",&self)||stat(name,&child))err=errno;
+            else if(self.st_dev==child.st_dev&&self.st_ino==child.st_ino)err=EIO;
+        }
+        result("child_mnt",err);
+    }
+    close(gate[1]);
+    if(fd>=0){
+        struct pollfd exited={.fd=fd,.events=POLLIN};
+        int n=poll(&exited,1,5000);
+        result("pidfd_exit",n<0?errno:n==0?ETIMEDOUT:(exited.revents&POLLIN)?0:EIO);
+        close(fd);
+    }
+    int status;
+    pid_t reaped;
+    do{reaped=waitpid(pid,&status,0);}while(reaped<0&&errno==EINTR);
+    result("child_reap",reaped==pid?0:errno);
+    if(reaped==pid)result("pipe_eof",WIFEXITED(status)&&WEXITSTATUS(status)==0?0:EIO);
+}
 static int empty_dir(int fd){
     DIR *d=fdopendir(fd);
     if(!d)return -1;
@@ -115,6 +173,7 @@ int main(int argc,char **argv){
     STEP("capget",syscall(__NR_capget,&h,caps));
     printf("effective=%08x%08x\n",caps[1].effective,caps[0].effective);
     read_config();
+    child_check();
     ns("mnt","/proc/self/ns/mnt",CLONE_NEWNS);
     ns("net","/proc/self/ns/net",CLONE_NEWNET);
     ns("uts","/proc/self/ns/uts",CLONE_NEWUTS);

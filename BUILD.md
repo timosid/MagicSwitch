@@ -1,6 +1,30 @@
 # Сборка
 
-## APK
+## Отдельная диагностика 0.5.3 r4
+
+Windows, PowerShell 7, JDK 17, Python 3.10+, platforms/android-35, build-tools/35.0.0 и NDK 27.2.12479018. Задайте ANDROID_HOME или используйте .local/sdk. Без параметров сборка создаёт out/probe-unsigned.apk, включает обе ABI и проверяет состав манифеста, DEX и импорты ELF. Чтение /proc/config.gz использует системную libz. Образы гостя не нужны.
+
+```powershell
+./scripts/probe-test.ps1
+./scripts/build-probe.ps1
+./scripts/supervision-test.ps1 -BuildOnly
+```
+
+Для подписи задайте MS_PROBE_KEY с путём к хранилищу одного ключа и MS_PROBE_PASSWORD с паролем ключа и хранилища. Храните их вне репозитория и журналов сборки. Обновление установленного приложения требует той же подписи. Для проверки уже подписанного выпуска пропустите строку с -Sign и поместите APK в out. Сравнение проверяет байты манифеста, ресурсов, DEX и обеих библиотек. Для него используйте ту же версию инструментов и исходного кода.
+
+```powershell
+./scripts/build-probe.ps1 -Sign
+$apk="out/MagicSwitch-RootProbe-0.5.3.apk"
+$b=if($env:ANDROID_HOME){"$env:ANDROID_HOME/build-tools/35.0.0"}else{"./.local/sdk/build-tools/35.0.0"}
+& "$b/apksigner.bat" verify --verbose --print-certs $apk
+& "$b/zipalign.exe" -c -P 16 4 $apk
+python tests/probe_apk.py $apk "$b/aapt2.exe" --compare out/probe-unsigned.apk
+Get-FileHash $apk -Algorithm SHA256
+```
+
+См. [проверки на отдельном AVD](TESTING.md). Исполняемый файл SupervisionBench не входит в APK.
+
+## Полная сборка APK 0.5 для стенда
 
 Windows, PowerShell 7, JDK 17 в PATH, ANDROID_HOME с platforms/android-35 и build-tools/35.0.0 либо SDK в .local/sdk. Из корня запустите
 
@@ -38,11 +62,3 @@ MIT в корне относится к авторскому коду MagicSwitc
 ## 0.5.1 · публикация
 
 Скрипты scripts/build-inspect.ps1 и scripts/build-lab.ps1 без параметров собирают неподписанные APK в out и проверяют их состав. Второй требует NDK. Для параметра -Sign задайте переменные среды MS_INSPECT_KEY и MS_INSPECT_PASSWORD либо MS_LAB_KEY и MS_LAB_PASSWORD. KEY указывает на локальное хранилище с единственным ключом подписи, пароль ключа совпадает с паролем хранилища. Храните их вне Git. Для обновлений используйте тот же ключ. У сборок разные идентификаторы и сертификаты. [Установка и ограничения](docs/ISOLATION.md).
-
-## 0.5.2 · Root Probe
-
-PowerShell 7, JDK 17, Python 3, Android SDK 35, build-tools 35.0.0 и NDK 27.2.12479018. Команда ./scripts/build-probe.ps1 создаёт out/probe-unsigned.apk, компилирует оба ABI и проверяет состав APK и импорты ELF. Вариант -Sign читает MS_PROBE_KEY (путь к хранилищу с единственным ключом) и MS_PROBE_PASSWORD (общий пароль хранилища и ключа) из среды. Результат out/MagicSwitch-RootProbe-0.5.2.apk. Ключи и пароли не включаются в Git. Сборка не использует графические пакеты или rootfs.
-
-## 0.5.3 · Root Probe
-
-Сценарий scripts/build-probe.ps1 сохраняет прежний интерфейс подписи и формирует out/MagicSwitch-RootProbe-0.5.3.apk с параметром -Sign. Для чтения /proc/config.gz используется системная libz из Android NDK. Запустите scripts/probe-test.ps1 и tests/probe_apk.py (проверка APK автоматически включена в сборку).

@@ -1,0 +1,6 @@
+AOSP_API35 x86_64 userdebug uid=2000 SELinux=Enforcing
+TREE_PASS stop reaped=3 sentinel=alive
+TREE_PASS controller_crash reaped=3 sentinel=alive
+TREE_PASS leader_exit reaped=3 sentinel=alive
+TREE_PASS guard_crash reaped=3 sentinel=alive
+SYSTEM_SERVER_PID_UNCHANGED SELINUX_UNCHANGED

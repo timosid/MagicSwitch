@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.os.*;
 import android.system.Os;
+import android.system.StructStat;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
@@ -39,7 +40,7 @@ public final class Probe extends Activity {
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(px(20),px(36),px(20),px(48));scroll.addView(page);setContentView(scroll);
         page.addView(label("MagicSwitch  /  Root Probe",24,Color.WHITE));
-        page.addView(label("0.5.3 r2   ·   "+Build.MANUFACTURER+" "+Build.MODEL+"   ·   Android "+Build.VERSION.RELEASE,15,0xffb7c9da));
+        page.addView(label("0.5.3 r4   ·   "+Build.MANUFACTURER+" "+Build.MODEL+"   ·   Android "+Build.VERSION.RELEASE,15,0xffb7c9da));
         status=label("Чтение параметров без root…",18,0xff70e5ce);page.addView(status);
         profile=label("",15,0xffffce8a);page.addView(profile);
         page.addView(label("Только диагностика. Запуск ОС отсутствует. Проверка не гарантирует следующую загрузку телефона.",15,0xffccdaeb));
@@ -54,7 +55,7 @@ public final class Probe extends Activity {
     }
     private void confirm(){
         AlertDialog d=new AlertDialog.Builder(this).setTitle("Один запрос root")
-          .setMessage("Разрешайте только этому APK через установленный менеджер, например ReSukiSU. Если доступно, выберите разовое разрешение. Помощник проверит пространства имён, chroot в пустой каталог, сброс прав и seccomp. Без монтирования и запуска гостя. Риск ошибок ядра остаётся. Можно отказаться.")
+          .setMessage("Разрешайте только этому APK через установленный менеджер, например ReSukiSU. Если доступно, выберите разовое разрешение. Проверим пустой chroot, пространства имён, сброс прав, seccomp и завершение собственного тестового процесса через канал. Без монтирования и запуска гостя. Риск ошибок ядра остаётся.")
           .setNegativeButton("Отмена",null).setPositiveButton("Запросить su",(dialog,which)->run(true)).show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
     }
@@ -95,6 +96,56 @@ public final class Probe extends Activity {
         }catch(Exception ignored){}
         return "UNKNOWN";
     }
+    private static void checkDir(Map<String,String> m,String part,File actual,String fixed,
+                                 boolean leaf)throws Exception{
+        m.put("storage_check",part);
+        StructStat a=Os.lstat(actual.getAbsolutePath()),b=Os.lstat(fixed);
+        String decision=Policy.directoryCheck(android.os.Process.myUid(),a.st_uid,a.st_mode,a.st_dev,a.st_ino,
+                b.st_uid,b.st_mode,b.st_dev,b.st_ino,leaf);
+        if(!"PASS".equals(decision)){
+            m.put("storage_check",part+"_"+decision);
+            throw new IOException("Storage identity");
+        }
+    }
+    private void preflight(Map<String,String> m)throws Exception{
+        m.put("step","CHECK_USER");
+        m.put("storage_check","USER_UNSUPPORTED");
+        int uid=android.os.Process.myUid();
+        if(uid<10000||uid>=20000||getApplicationInfo().uid!=uid)
+            throw new IOException("Unsupported UID");
+        File data=getDataDir(),files=getFilesDir();
+        m.put("storage_check","BAD_LAYOUT");
+        String layout=Policy.layout(files.getAbsolutePath());
+        m.put("files_layout",layout);
+        if("UNRECOGNIZED".equals(layout)||!data.equals(files.getParentFile()))
+            throw new IOException("Unexpected app layout");
+        // Canonical strings may differ across Android mounts and app sandboxes.
+        // Only record the category to diagnose older revisions. It grants no access.
+        try{m.put("canonical_layout",Policy.layout(files.getCanonicalPath()));}
+        catch(IOException|SecurityException ignored){m.put("canonical_layout","UNAVAILABLE");}
+        checkDir(m,"APP",data,Policy.APP,false);
+        checkDir(m,"FILES",files,Policy.APP+"/files",false);
+        m.put("step","DIRECTORY");
+        m.put("storage_check","CREATE_LEAF");
+        File dir=new File(files,"probe-empty");
+        if(!dir.exists())Os.mkdir(dir.getPath(),0700);
+        checkDir(m,"LEAF",dir,Policy.APP+"/files/probe-empty",true);
+        String[] entries=dir.list();
+        if(entries==null||entries.length!=0){
+            m.put("storage_check",entries==null?"LEAF_UNREADABLE":"LEAF_NOT_EMPTY");
+            throw new IOException("Not empty");
+        }
+        m.put("storage_check","PASS");
+    }
+    @Override public void dump(String prefix,FileDescriptor fd,PrintWriter writer,String[] args){
+        if(args!=null&&args.length==1&&"ms-preflight".equals(args[0])){
+            // Only bounded status values. No paths, hardware identifiers or su output.
+            for(String key:new String[]{"revision","files_layout","canonical_layout","storage_check","step","root","result"})
+                writer.println("MS_PREFLIGHT "+key+"="+report.getOrDefault(key,"PENDING"));
+            return;
+        }
+        super.dump(prefix,fd,writer,args);
+    }
     private void run(boolean root){
         if(!BUSY.compareAndSet(false,true)){
             status.setText("Проверка ещё выполняется. Откройте приложение позже.");return;
@@ -103,7 +154,7 @@ public final class Probe extends Activity {
         if(root){status.setText("Ожидание su и проверка…");details.setText("");profile.setVisibility(View.GONE);}
         new Thread(()->{
             Map<String,String> m=new LinkedHashMap<>();
-            m.put("version","0.5.3");m.put("revision","2");m.put("device",Build.MANUFACTURER+" "+Build.MODEL);
+            m.put("version","0.5.3");m.put("revision","4");m.put("device",Build.MANUFACTURER+" "+Build.MODEL);
             m.put("api",""+Build.VERSION.SDK_INT);m.put("abi",Build.SUPPORTED_ABIS[0]);
             m.put("soc",prop("ro.soc.model"));
             m.put("profile",AliNx1.match(Build.MANUFACTURER,Build.MODEL,m.get("abi"),m.get("soc"),Build.VERSION.SDK_INT));
@@ -111,15 +162,11 @@ public final class Probe extends Activity {
             for(String key:Policy.BOOT)m.put(key,prop(key));
             m.put("guest","NOT_INCLUDED");m.put("root","NOT_REQUESTED");
             try{
-                m.put("step","DIRECTORY");
-                File dir=new File(getFilesDir(),"probe-empty");
-                if(!dir.exists())Os.mkdir(dir.getPath(),0700);
+                preflight(m);
+                m.put("step","CHECK_HELPER");
+                String cmd=Policy.command(getApplicationInfo().nativeLibraryDir);
+                m.put("helper_check","PASS");
                 if(root){
-                    m.put("step","CHECK_USER");
-                    if(!getFilesDir().getCanonicalPath().equals("/data/user/0/org.magicswitch.probe/files"))
-                        throw new IOException("Primary user only");
-                    m.put("step","CHECK_HELPER");
-                    String cmd=Policy.command(getApplicationInfo().nativeLibraryDir);
                     File su=new File("/system/bin/su");
                     boolean visible=su.canExecute();
                     m.put("system_su",visible?"EXECUTABLE":"NOT_VISIBLE_OR_DENIED");
@@ -129,7 +176,9 @@ public final class Probe extends Activity {
                 }else m.put("step","READY");
             }catch(TimeoutException e){m.put("root","TIMEOUT");}
             catch(SecurityException e){m.put("root","DENIED_OR_FAILED");}
-            catch(IllegalArgumentException|ExecutionException e){m.put("root","INVALID_RESPONSE");}
+            catch(IllegalArgumentException|ExecutionException e){
+                m.put("root","CHECK_HELPER".equals(m.get("step"))?"HELPER_PATH_ERROR":"INVALID_RESPONSE");
+            }
             catch(Exception e){
                 m.put("root",Policy.failure(m.get("step"),e));
                 if(e instanceof android.system.ErrnoException)
@@ -138,13 +187,15 @@ public final class Probe extends Activity {
             finally{
                 Policy.capabilities(m);
                 String reason=AliNx1.describe(m);
+                m.put("supervision",Policy.supervision(m));
                 m.put("launch","DISABLED");
                 if(root){
                     List<String> failed=new ArrayList<>();
                     for(String k:Policy.REQUIRED)if(!"PASS".equals(m.get(k)))failed.add(k);
                     m.put("unconfirmed_checks",failed.isEmpty()?"NONE":String.join(", ",failed));
                 }
-                m.put("result",root?Policy.assess(m):"NOT_TESTED");
+                boolean ready="PASS".equals(m.get("storage_check"))&&"PASS".equals(m.get("helper_check"));
+                m.put("result",!ready?"BLOCKED":root?Policy.assess(m):"NOT_TESTED");
                 BUSY.set(false);
                 runOnUiThread(()->{
                     if(closed)return;
@@ -152,10 +203,18 @@ public final class Probe extends Activity {
                     StringBuilder t=new StringBuilder();
                     m.forEach((k,v)->t.append(k).append("   ").append(v).append("\n"));
                     details.setText(t.toString());
-                    profile.setText(reason);profile.setVisibility(reason.isEmpty()?View.GONE:View.VISIBLE);
-                    status.setText(!root?"Root не запрашивался":m.get("result").equals("BLOCKED")?
-                        "Проверка не пройдена · "+(m.containsKey("uid")?"см. отчёт":m.get("root")):"Проверки пройдены · только диагностика");
-                    start.setEnabled(true);save.setEnabled(true);
+                    String detail=reason;
+                    if("CONFIRMED".equals(m.get("root"))){
+                        detail=("PASS".equals(m.get("chroot"))?"Пустой chroot работает. ":"Пустой chroot не подтверждён. ")+
+                            ("ONE_CHILD_CONFIRMED".equals(m.get("supervision"))?
+                                "Выход тестового процесса подтверждён через pidfd.":"Проверка pidfd не пройдена.")+
+                            (reason.isEmpty()?"":"\n"+reason);
+                    }
+                    profile.setText(detail);profile.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
+                    status.setText(!ready?"Подготовка остановлена · "+m.get("root"):
+                        !root?"Каталог проверен · root не запрашивался":m.get("result").equals("BLOCKED")?
+                        (m.containsKey("uid")?"Строгая изоляция не подтверждена":"Проверка остановлена · "+m.get("root")):"Проверки пройдены · только диагностика");
+                    start.setEnabled(ready);save.setEnabled(true);
                 });
             }
         },"root-probe").start();
