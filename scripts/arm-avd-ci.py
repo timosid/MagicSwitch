@@ -61,22 +61,22 @@ def wait_boot(emulator, log):
     started = time.monotonic()
     seen = set()
     # Do not publish raw boot logs, user data or ADB key material.
-    while time.monotonic() - started < 1500:
+    while time.monotonic() - started < 1800:
         time.sleep(8)
         boot = log.read_text(errors="replace")[-1_000_000:]
         for needle, stage in STATUS.items():
             if needle in boot and stage not in seen:
                 print("BOOT", stage, flush=True)
                 seen.add(stage)
+        fatal = re.search(r"critical process '([a-z0-9._-]{1,48})' exited|Kernel panic|InitFatalReboot", boot)
+        if fatal:
+            raise RuntimeError(f"AVD boot failed before tests: {fatal[0]}")
         if emulator.poll() is not None:
             for line in boot.splitlines()[-50:]:
                 if re.search(r"ERROR|PANIC|not found|not available|invalid|unsupported|cannot open", line, re.I):
                     if not re.search("key|auth|token|password|serial|address", line, re.I):
                         print(line[:200])
             raise RuntimeError(f"AVD terminated during boot (exit {emulator.returncode})")
-        fatal = re.search(r"critical process '([a-z0-9._-]{1,48})' exited|Kernel panic|InitFatalReboot", boot)
-        if fatal:
-            raise RuntimeError(f"AVD boot failed before tests: {fatal[0]}")
         try:
             if adb("get-state") != "device":
                 continue
@@ -112,11 +112,13 @@ def run(sdk, temp):
                    "lib64", "lib64/qt/lib", "lib64/gles_swiftshader", "lib64/libstdc++")))
     # The generic launcher refuses a foreign ISA on x86_64. The SDK's
     # AArch64 system emulator is experimental in TCG mode. virt provides PCI.
+    # Use one instruction per translation block. The ordinary translator
+    # repeatedly failed during lmkd initialization in the stock API 35 image.
     cmd = [str(engine), "-avd", NAME, "-port", str(PORT), "-accel", "off",
            "-no-window", "-no-snapshot", "-no-boot-anim", "-no-audio",
            "-gpu", "swiftshader_indirect", "-feature", "-Vulkan", "-cores", "1",
            "-show-kernel", "-qemu", "-machine", "type=virt", "-cpu", "cortex-a57",
-           "-icount", "shift=2,align=off,sleep=on"]
+           "-singlestep", "-no-reboot", "-icount", "shift=3,align=off,sleep=on"]
     log = temp / "boot.log"
     with log.open("wb") as stream:
         avd = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, env=env,
