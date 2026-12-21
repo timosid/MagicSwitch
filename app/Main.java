@@ -12,11 +12,11 @@ public class Main extends Activity {
  LinearLayout box;
  TextView status;
  String json,txt,export;
- static volatile String message="Debian CLI • экспериментальный chroot";
+ static volatile String message=RuntimeProfile.TITLE;
  static volatile Map<String,String> properties=Collections.emptyMap();
  static void readProperties(){
   Map<String,String> values=new LinkedHashMap<>();
-  for(String key:new String[]{"ro.treble.enabled","ro.vndk.version","ro.soc.model"}){
+  for(String key:new String[]{"ro.treble.enabled","ro.vndk.version","ro.soc.model","ro.boot.verifiedbootstate","ro.boot.veritymode","ro.boot.vbmeta.device_state","ro.boot.flash.locked"}){
    String value=null;
    java.lang.Process child=null;
    try{
@@ -42,7 +42,7 @@ public class Main extends Activity {
   ui.post(()->{Main m=active.get();if(m!=null && !m.isDestroyed())m.status.setText(text);});
  }
  void task(String start,Operation op){
-  if(busy || Desktop.active.get() || GuestSession.INSTANCE.active()){Toast.makeText(this,"Операция уже выполняется",Toast.LENGTH_SHORT).show();return;}
+  if(busy || RuntimeProfile.active()){Toast.makeText(this,"Операция уже выполняется",Toast.LENGTH_SHORT).show();return;}
   busy=true;
   progress(start);
   jobs.execute(()->{
@@ -65,13 +65,13 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff000000);scroll.setFitsSystemWindows(true);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),dp(38),dp(16),dp(48));scroll.addView(box);setContentView(scroll);
   active=new java.lang.ref.WeakReference<>(this);
-  if(!busy && !GuestSession.INSTANCE.active())task("Проверка хранилища…",()->{
+  if(!busy && !RuntimeProfile.active())task("Проверка хранилища…",()->{
    File dir=getFilesDir();
    Gsi.recover(dir);
    java.nio.file.Files.deleteIfExists(new File(dir,"incoming.part").toPath());
    for(int i=0;i<Images.names.length;i++)Rootfs.remove(dir,i,true);
    readProperties();
-   return "Debian CLI • экспериментальный chroot";
+   return RuntimeProfile.TITLE;
   });
   if(b!=null)export=b.getString("export");
   home();
@@ -97,21 +97,12 @@ public class Main extends Activity {
    try(BufferedReader r=new BufferedReader(new FileReader(path))){StringBuilder s=new StringBuilder();String l;while((l=r.readLine())!=null)s.append(l.replace("nodev","").trim()).append(" ");m.put(path,s.toString());}
    catch(Exception e){m.put(path,"UNKNOWN");}
   }
-  boolean installedDebian=new File(getFilesDir(),"linux-0/usr/bin/dash").isFile();
-  m.put("Root","UNKNOWN");m.put("Linux CLI",GuestSession.INSTANCE.state()==Images.State.RUNNING?"PARTIALLY_SUPPORTED":
-      GuestSession.supported()?"REQUIRES_DEVICE_TEST":"UNSUPPORTED");
-  m.put("Linux CLI mode",GuestSession.bench()?"x86_64 AVD only / qemu-user + chroot":
-      GuestSession.supported()?"ARM64 / chroot":"UNSUPPORTED");
-  for(String name:new String[]{"Linux GUI","Linux GPU","Independent session","Android GSI","iOS Experimental"})m.put(name,"UNKNOWN");
-  m.put("Debian home",new File(getFilesDir(),"home-0").isDirectory()?"PRIVATE · persistent":"NOT_CREATED");
-  m.put("Linux GUI","REQUIRES_DEVICE_TEST");
-  m.put("Guest isolation",GuestSession.INSTANCE.isolation());
-  m.put("Guest session",installedDebian?GuestSession.INSTANCE.state().name():"NOT_INSTALLED");
+  RuntimeProfile.report(this,m);
   GuestProbe.append(m,Build.SUPPORTED_ABIS[0]);
   json=new JSONObject(m).toString();StringBuilder t=new StringBuilder();m.forEach((k,v)->t.append(k+"   "+v+"\n"));txt=t.toString();
   row(Build.MODEL+"   /   Android "+Build.VERSION.RELEASE+"\n"+(mem.availMem>>20)+" MiB RAM свободно",20,0xffffffff);
   status=row(message,15,0xffafbbcf);
-  if(GuestSession.supported())action("▣   Weston   /   графический сеанс",()->startActivity(new Intent(this,Desktop.class)));
+  RuntimeProfile.graphics(this);
   if(new File(getFilesDir(),"gui-05").isDirectory())action("Удалить временное окружение Weston",()->new AlertDialog.Builder(this).setMessage("Удалить распакованные файлы Weston? При следующем запуске они восстановятся из APK.")
    .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,which)->task("Удаление…",()->{
     Rootfs.removeTree(getFilesDir().toPath().resolve("gui-05"));return "Weston удалён";
@@ -121,7 +112,7 @@ public class Main extends Activity {
    int id=i;File file=new File(getFilesDir(),i+".tgz");
    boolean installed=new File(getFilesDir(),"linux-"+id).isDirectory();
    row(Images.names[id]+"   ·   "+(installed?"rootfs распакован":file.isFile()?"архив сохранён":"≈30 MB"),17,0xffccd7e9);
-   if(installed && id==0 && GuestSession.supported())action("›_   Терминал Debian",()->startActivity(new Intent(this,Terminal.class)));
+   if(installed && id==0)RuntimeProfile.terminal(this);
    if(id==0 && new File(getFilesDir(),"home-0").isDirectory())
     action("Очистить сохранённый /home…",()->new AlertDialog.Builder(this)
      .setMessage("Удалить все сохранённые файлы Debian в /home? Это необратимо.")

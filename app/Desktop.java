@@ -56,7 +56,25 @@ public final class Desktop extends Activity {
             .setMessage("Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
             .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->startDesktop()).show();
         });
+        try{
+            if(GuiTree.external(this)){
+                status.setText("Lab · только стенд · weston-"+GuiTree.arch()+".msraw");
+                page.addView(button("Импорт Weston",()->startActivityForResult(new android.content.Intent(
+                    android.content.Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(android.content.Intent.CATEGORY_OPENABLE),5)));
+            }
+        }catch(IOException e){note(e.toString());}
         page.addView(toggle);setContentView(page);
+    }
+    protected void onActivityResult(int request,int result,android.content.Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=5||result!=RESULT_OK||data==null||data.getData()==null)return;
+        if(Main.busy||GuestSession.INSTANCE.active()||!active.compareAndSet(false,true)){note("Занято");return;}
+        note("Проверка SHA-256…");
+        new Thread(()->{
+            try{GuiTree.importRaw(this,data.getData());note("Weston проверен. Запуск вручную.");}
+            catch(Exception e){note(e.toString());}
+            finally{active.set(false);}
+        }).start();
     }
     void startDesktop(){
         if(current!=null||Main.busy||GuestSession.INSTANCE.active()||!active.compareAndSet(false,true)){note("Операция уже выполняется");return;}

@@ -40,6 +40,9 @@ test "$HOME" = /home && echo 42 > ~/answer && test "$(cat ~/answer)" = 42 || exi
 test ! -e /data && test ! -e /dev/block && test ! -e /proc/self || exit 21
 if (echo 1 >/etc/ms-test) 2>/tmp/errors; then exit 22; fi
 if (kill -0 $$) 2>/tmp/errors; then exit 23; fi
+for path in /dev/block /dev/binder /dev/hwbinder /dev/vndbinder /dev/kgsl-3d0 /dev/kvm /dev/mem /sys/fs/selinux /proc/self /data /metadata /persist /mnt/vendor/persist /storage /sdcard /system/bin/init /vendor/bin/hw /apex/com.android.runtime /init /data/system/locksettings.db /data/misc/keystore /dev/socket/vold; do test ! -e "$path" || exit 26; done
+test ! -e /home/../../data && test ! -e /tmp/../../dev/block || exit 27
+test "$(id -u)" = 10148 && test "$(id -g)" = 10148 || exit 28
 echo RESTRICTIONS_OK
 """ + check
 with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

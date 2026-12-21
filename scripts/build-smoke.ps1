@@ -13,7 +13,7 @@ if(Test-Path .local/qemu-aarch64){
     if((Get-FileHash .local/qemu-aarch64).Hash -ne "D4AA1C68DA16EC83DE7517AAA976F536B8A0EB0B14AEA7F3FF1F093A7EBBCB4E"){throw "Translator checksum"}
     Copy-Item .local/qemu-aarch64 "$dir/assets/translate.bin"
 }
-RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/GuiTree.java tests/android/Smoke.java tests/android/TerminalSmoke.java tests/android/DesktopSmoke.java
+RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/RuntimeProfile.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/GuiTree.java app/Payload.java tests/android/Smoke.java tests/android/TerminalSmoke.java tests/android/DesktopSmoke.java
 RunTool jar cf "$dir/test.jar" -C "$dir/classes" org/magicswitch/Smoke.class -C "$dir/classes" org/magicswitch/TerminalSmoke.class -C "$dir/classes" org/magicswitch/DesktopSmoke.class
 RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/test.jar"
 RunTool "$b/aapt2.exe" link -I $a --manifest tests/android/AndroidManifest.xml -A "$dir/assets" -0 tgz -o "$dir/base.apk"

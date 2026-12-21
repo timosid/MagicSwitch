@@ -21,6 +21,11 @@ jobs:
       - run: echo "ANDROID_NDK_HOME=$env:ANDROID_HOME/ndk/27.2.12479018" >> $env:GITHUB_ENV
       - run: ./scripts/fixtures.ps1
       - run: ./scripts/test.ps1
+      - run: ./scripts/build-inspect.ps1
+      - run: ./scripts/build-lab.ps1
       - run: ./build.ps1
       - run: python tests/bundle.py
       - run: ./scripts/build-smoke.ps1 .local/fixtures/debian.tar.gz
+      - run: python scripts/lab-pack.py
+      - run: javac -d out app/Payload.java tests/PayloadTest.java
+      - run: java -cp out org.magicswitch.PayloadTest

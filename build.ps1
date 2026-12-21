@@ -6,7 +6,7 @@ $a="$sdk/platforms/android-35/android.jar"
 function RunTool($tool){ & $tool @args; if($LASTEXITCODE){throw $tool} }
 $dir="out/"+[guid]::NewGuid()
 New-Item -Type Directory "$dir/classes" | Out-Null
-RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/GuiTree.java
+RunTool javac -encoding UTF-8 --release 11 -classpath $a -d "$dir/classes" app/Main.java app/RuntimeProfile.java app/Images.java app/Rootfs.java app/GuestProbe.java app/Gsi.java app/GuestSession.java app/Terminal.java app/Desktop.java app/GuiTree.java app/Payload.java
 RunTool jar cf "$dir/code.jar" -C "$dir/classes" .
 RunTool "$b/d8.bat" --lib $a --min-api 29 --output $dir "$dir/code.jar"
 & ./scripts/graphics.ps1
