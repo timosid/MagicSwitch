@@ -1,5 +1,7 @@
 # После 0.5.3 r4 · испытания без гостя
 
+0.5.8. Разовый Debian dash на HONOR через ADB прошёл. Временный каталог удалён. Отдельно проверены четыре кадра QEMU → Panel на HONOR. См. docs/HONOR058.md.
+
 0.5.7. Вывод Weston на виртуальную ARM64-плату без Activity. HONOR проверен только чтением через ADB. См. docs/RAMFB.md.
 
 0.5.6. Подтверждена гибридная конфигурация ALI-NX1 через ADB. На ARM64 QEMU прошли 19 проверок. См. docs/HONOR_COMPATIBILITY.md и docs/SESSION.md.

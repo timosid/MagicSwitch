@@ -1,5 +1,7 @@
 # Сборка
 
+0.5.8. ./scripts/build-session.ps1 -Sign создаёт out/MagicSwitch-SessionLab-0.5.8.apk. Отдельная сборка теста CLI описана в docs/HONOR058.md.
+
 0.5.7. scripts/build-session.ps1 собирает также native/ramfb.c через scripts/display-build.ps1 и включает ELF в assets. Это прошивка виртуальной платы QEMU.
 
 0.5.6. Сборка ./scripts/build-session.ps1 -Sign. Для первого из трёх стендовых запусков добавьте .local/linux-v1 по docs/SESSION.md.

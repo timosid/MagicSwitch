@@ -22,7 +22,10 @@ final class Preflight {
         "for f in /dev/fb0 /dev/graphics/fb0; do if [ -c \"$f\" ]; then echo yes; else echo unknown; fi; done; " +
         "if grep -qx enabled /sys/class/drm/card0-DSI-1/enabled 2>/dev/null; then echo yes; else echo unknown; fi; " +
         "for mode in 1200x2652x60cmd 1200x2652x120cmd; do if grep -qx \"$mode\" /sys/class/drm/card0-DSI-1/modes 2>/dev/null; " +
-        "then echo yes; else echo unknown; fi; done; id -u";
+        "then echo yes; else echo unknown; fi; done; " +
+        "case $(readlink /sys/class/drm/card0/device/driver) in */msm_drm) echo yes;; *) echo unknown;; esac; " +
+        "if lshal -i 2>/dev/null | grep -q 'graphics.composer@2.4::IComposer/default'; then echo yes; else echo unknown; fi; " +
+        "if dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -q 'HWC display 0'; then echo yes; else echo unknown; fi; id -u";
     private volatile Process child;
     private volatile boolean cancelled;
 
@@ -60,10 +63,10 @@ final class Preflight {
 
     static String parse(String raw) {
         String[] f=raw.split("\n",-1);
-        if(f.length!=24||!f[23].isEmpty())return "UNKNOWN";
+        if(f.length!=27||!f[26].isEmpty())return "UNKNOWN";
         if(!"0".equals(f[0]))return "NO_ROOT";
-        if(!"0".equals(f[22]))return "ROOT_LOST";
-        for(int i=1;i<=21;i++)
+        if(!"0".equals(f[25]))return "ROOT_LOST";
+        for(int i=1;i<=24;i++)
             if(!f[i].equals("yes")&&!f[i].equals("unknown"))return "UNKNOWN";
         boolean resources="yes".equals(f[6])&&"yes".equals(f[1])&&"yes".equals(f[2]);
         String route=!resources?"CPU/RAM v2 не подтверждены":
@@ -76,6 +79,7 @@ final class Preflight {
             "DRM card0  "+f[12]+"   renderD128  "+f[13]+"\nKGSL  "+f[14]+"   DSI  "+f[15]+"   HWC (VINTF)  "+f[16]+"\n"+
             "/dev/fb0  "+f[17]+"   graphics/fb0  "+f[18]+"\nDSI enabled  "+f[19]+
             "\n1200×2652 · 60 Гц  "+f[20]+"   120 Гц  "+f[21]+"\n"+
+            "msm_drm  "+f[22]+"   HWC 2.4  "+f[23]+"   HWC 0  "+f[24]+"\n"+
             "Независимый вывод не проверен\n"+
             route+"\nДелегирование и cgroup.kill не проверены"+
             "\nСтарт заблокирован";

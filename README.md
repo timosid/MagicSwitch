@@ -1,6 +1,6 @@
-# MagicSwitch 0.5.7 Session Lab
+# MagicSwitch 0.5.8 Session Lab
 
-[0.5.7 Session Lab](docs/RAMFB.md) выводит Weston на QEMU ramfb без Android на стенде. [APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.7) на телефоне выполняет диагностику. Переключение MagicOS заблокировано.
+[0.5.8](docs/HONOR058.md) · На HONOR проверена короткая команда Debian через ADB chroot. [Session Lab APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.8) принимает графику Weston со стенда через Android SurfaceView. Встроенного запуска Debian нет.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

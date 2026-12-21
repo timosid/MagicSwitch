@@ -34,7 +34,7 @@ public final class SessionLab extends Activity {
         list.setPadding(p,2*p,p,2*p);
         scroll.addView(list);
         setContentView(scroll);
-        line(list,"MAGICSWITCH    /    0.5.7",14,0xff85efcd);
+        line(list,"MAGICSWITCH    /    0.5.8",14,0xff85efcd);
         line(list,"Session Lab",32,-1);
         line(list,Build.MODEL+"   ·   Android "+Build.VERSION.RELEASE+"\nUID приложения  "+android.os.Process.myUid(),17,0xffcccccc);
         status = line(list,"Проверка отдельного UID",18,0xff85efcd);
@@ -45,13 +45,17 @@ public final class SessionLab extends Activity {
             if (active == null) startCheck();
             else finishCheck("Отключено");
         });
-        line(list,"Chroot на телефоне заблокирован",19,0xffffca80);
+        line(list,"Запуск Debian из APK заблокирован",19,0xffffca80);
         line(list,"Проверка запускает изолированную службу Android без root. Она не запускает Debian и не подтверждает доступ к лимитам cgroup.",16,0xffcccccc);
         String profile=org.magicswitch.probe.AliNx1.match(Build.BRAND,Build.MODEL,
             Build.SUPPORTED_ABIS[0],Build.VERSION.SDK_INT>=31?Build.SOC_MODEL:"",Build.VERSION.SDK_INT);
         line(list,profile+"\n"+System.getProperty("os.version"),14,0xffaaaaaa);
         if(profile.startsWith("HONOR_ALI-NX1"))
             line(list,"MagicOS · без PID namespace. Ранее на ALI-NX1 не было CGROUP_PIDS. Запасной лимит UID проверен только в QEMU.",15,0xffffca80);
+        Button screen=new Button(this);
+        screen.setText("Weston · требуется стенд ADB");
+        screen.setOnClickListener(v->startActivity(new Intent(this,Panel.class)));
+        list.addView(screen);
         root=new Button(this);
         root.setText("Проверить su и cgroup");
         list.addView(root);

@@ -39,7 +39,10 @@ if hashlib.sha256(kernel.read_bytes()).hexdigest()!="0c57da85c644612106cba32d352
 cmd=[".local/qemu/qemu-system-aarch64.exe","-machine","virt","-cpu","cortex-a72","-accel","tcg","-m","2048","-nodefaults","-display","none","-nic","none","-monitor","none","-serial","stdio","-no-reboot","-kernel",str(kernel),"-initrd","out/gui-initrd","-append","console=ttyAMA0 rdinit=/init panic=1 quiet"]
 import sys
 display=None
-if "--ramfb" in sys.argv:
+if "--panel" in sys.argv:
+    from panel import Panel
+    display=Panel()
+elif "--ramfb" in sys.argv:
     from ramfb import Display
     display=Display()
 with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.PIPE) as vm:

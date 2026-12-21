@@ -9,7 +9,7 @@ public final class SessionPolicyTest {
     }
 
     public static void main(String[] args) {
-        String ok="0\nyes\nyes\nyes\nunknown\nunknown\nyes\n"+"unknown\n".repeat(15)+"0\n";
+        String ok="0\nyes\nyes\nyes\nunknown\nunknown\nyes\n"+"unknown\n".repeat(18)+"0\n";
         expect(ok.replace("unknown","yes"),"Видны v1 и v2");
         expect(ok,"120 Гц  unknown");
         expect(ok,"DRM card0  unknown");

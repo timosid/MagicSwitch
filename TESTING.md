@@ -1,5 +1,7 @@
 # Тестирование
 
+0.5.8. На выделенном Android-стенде с установленным APK запустите python scripts/gui-test.py --panel. Условия в docs/HONOR058.md. Разовое разрешение на CLI не распространяется на новые испытания телефона.
+
 0.5.7. После сборки выполните python scripts/gui-test.py --ramfb --apk out/MagicSwitch-SessionLab-0.5.7.apk. Ожидаются четыре RAMFB_MATCH и GUI_PASS. См. docs/RAMFB.md.
 
 0.5.6. ./scripts/session-test.ps1 -Apk out/MagicSwitch-SessionLab-0.5.6.apk после сборки. Ожидаются 4 + 11 + 4 SESSION_PASS, три SESSION_BENCH_PASS. Для гибридного режима нужен Bookworm по docs/SESSION.md.
