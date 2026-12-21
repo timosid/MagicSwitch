@@ -14,8 +14,10 @@ RunTool "$b/aapt2.exe" link -I $a --manifest app/session/AndroidManifest.xml -o 
 & ./scripts/session-test.ps1 -BuildOnly
 New-Item -ItemType Directory "$dir/assets" | Out-Null
 Copy-Item out/session/init "$dir/assets/session-init-arm64"
+& ./scripts/display-build.ps1
+Copy-Item out/display/ramfb.elf "$dir/assets/ramfb-virt.elf"
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir assets
-$apk="out/MagicSwitch-SessionLab-0.5.6.apk"
+$apk="out/MagicSwitch-SessionLab-0.5.7.apk"
 RunTool "$b/zipalign.exe" -P 16 -f 4 "$dir/base.apk" "$dir/aligned.apk"
 if($Sign){
     if(!$env:MS_SESSION_KEY -or !$env:MS_SESSION_PASSWORD){throw "Missing signing key or password"}

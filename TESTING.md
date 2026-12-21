@@ -1,5 +1,7 @@
 # Тестирование
 
+0.5.7. После сборки выполните python scripts/gui-test.py --ramfb --apk out/MagicSwitch-SessionLab-0.5.7.apk. Ожидаются четыре RAMFB_MATCH и GUI_PASS. См. docs/RAMFB.md.
+
 0.5.6. ./scripts/session-test.ps1 -Apk out/MagicSwitch-SessionLab-0.5.6.apk после сборки. Ожидаются 4 + 11 + 4 SESSION_PASS, три SESSION_BENCH_PASS. Для гибридного режима нужен Bookworm по docs/SESSION.md.
 
 0.5.5. В PowerShell выполните ./scripts/build-session.ps1 -Sign и ./scripts/session-test.ps1 -Apk out/MagicSwitch-SessionLab-0.5.5.apk. Ожидаются 11 + 4 SESSION_PASS и два SESSION_BENCH_PASS. Сообщение ядра об OOM для dash ожидается только внутри VM. scripts/probe-test.ps1 проверяет также отказы временного root.

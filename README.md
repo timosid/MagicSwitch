@@ -1,6 +1,6 @@
-# MagicSwitch 0.5.6 Session Lab
+# MagicSwitch 0.5.7 Session Lab
 
-[0.5.6 Session Lab](docs/SESSION.md) проверяет cgroup v1/v2, DRM, KGSL и декларацию HWC. [Скачать APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.6). Debian запускается только в QEMU.
+[0.5.7 Session Lab](docs/RAMFB.md) выводит Weston на QEMU ramfb без Android на стенде. [APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.7) на телефоне выполняет диагностику. Переключение MagicOS заблокировано.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

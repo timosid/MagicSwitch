@@ -37,8 +37,13 @@ with open("out/gui-initrd","wb") as out:
 kernel=Path(".local/linux")
 if hashlib.sha256(kernel.read_bytes()).hexdigest()!="0c57da85c644612106cba32d3528151c73b752ad72eb0f20b898f677406e5e65":raise ValueError("kernel")
 cmd=[".local/qemu/qemu-system-aarch64.exe","-machine","virt","-cpu","cortex-a72","-accel","tcg","-m","2048","-nodefaults","-display","none","-nic","none","-monitor","none","-serial","stdio","-no-reboot","-kernel",str(kernel),"-initrd","out/gui-initrd","-append","console=ttyAMA0 rdinit=/init panic=1 quiet"]
+import sys
+display=None
+if "--ramfb" in sys.argv:
+    from ramfb import Display
+    display=Display()
 with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.PIPE) as vm:
-    timer=threading.Timer(70,vm.kill)
+    timer=threading.Timer(170 if display else 70,vm.kill)
     timer.start()
     try:
         import time
@@ -49,6 +54,7 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
                 frame=vm.stdout.read(480*320*4)
                 im=Image.frombytes("RGB",(480,320),frame,"raw","BGRX")
                 im.save("out/gui-%d.png"%len(shots))
+                if display:display.present(frame,len(shots))
                 shots.append(im)
                 if len(shots)==4:break
                 time.sleep(4)
@@ -68,3 +74,4 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
     finally:
         timer.cancel()
         vm.kill()
+        if display:display.close()

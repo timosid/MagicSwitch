@@ -1,5 +1,7 @@
 # Сборка
 
+0.5.7. scripts/build-session.ps1 собирает также native/ramfb.c через scripts/display-build.ps1 и включает ELF в assets. Это прошивка виртуальной платы QEMU.
+
 0.5.6. Сборка ./scripts/build-session.ps1 -Sign. Для первого из трёх стендовых запусков добавьте .local/linux-v1 по docs/SESSION.md.
 
 В текущей ветке подписанный Session Lab собирается как out/MagicSwitch-SessionLab-0.5.5.apk. Для воспроизведения 0.5.4 используйте тег v0.5.4.
