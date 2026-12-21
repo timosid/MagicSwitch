@@ -1,0 +1,37 @@
+uid=10148 gid=10148 groups=10148
+aarch64
+Date: 2026-12-21 UTC
+[08:08:53.416] weston 14.0.2
+https://wayland.freedesktop.org
+Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+Build: 14.0.2
+[08:08:53.427] Command line: weston --backend=headless --renderer=pixman --shell=kiosk-shell.so --width=480 --height=320 --socket=wayland-ms --no-config --idle-time=0 --debug
+[08:08:53.428] OS: Linux, 6.12.117+deb13-arm64, #1 SMP Debian 6.12.117-1 (2026-11-12), aarch64
+[08:08:53.429] Flight recorder: enabled
+[08:08:53.435] Starting with no config file.
+WARNING: debug protocol has been enabled. This is a potential denial-of-service attack vector and information leak.
+[08:08:53.444] Output repaint window is 7 ms maximum.
+[08:08:53.447] Loading module '/usr/lib/aarch64-linux-gnu/libweston-14/headless-backend.so'
+[08:08:53.682] Using Pixman renderer
+[08:08:53.683] Registered plugin API 'weston_windowed_output_api_headless_v2' of size 16
+[08:08:53.686] Color manager: no-op
+protocol support: no
+[08:08:53.692] Output 'headless' attempts EOTF mode SDR and colorimetry mode default.
+[08:08:53.693] Output 'headless' using color profile: stock sRGB color profile
+[08:08:53.696] Output 'headless' enabled with head(s) headless
+[08:08:53.697] Compositor capabilities:
+arbitrary surface rotation: yes
+screen capture uses y-flip: no
+cursor planes: no
+arbitrary resolutions: no
+view mask clipping: yes
+explicit sync: no
+color operations: no
+presentation clock: CLOCK_MONOTONIC_RAW, id 4
+presentation clock resolution: 0.000000001 s
+[08:08:53.708] Loading module '/usr/lib/aarch64-linux-gnu/weston/kiosk-shell.so'
+[08:08:58.904] caught signal 15
+FRAME 1 (480, 320) c301d17fee9107bf933420fedcbaa57cf96925660e86f03bfdb48b85e5219069
+FRAME 2 (480, 320) 80b80b485fa2baf324342b9f3e2d1a37e3a7ee57467b0891d362c052eab0bded
+WESTON_PASS
+WESTON_FRAMES_PASS

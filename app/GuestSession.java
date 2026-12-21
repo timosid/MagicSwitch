@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Single owner of the launch, control stream, terminal buffer and watchdog. */
 final class GuestSession {
     static final GuestSession INSTANCE = new GuestSession();
-    static final String SOCKET = "org.magicswitch.avd.v3";
-    static final String POLICY = "MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp";
+    static final String SOCKET = "org.magicswitch.avd.v4";
+    static final String POLICY = "MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp pty home-noexec";
     static boolean bench(){return "x86_64".equals(Build.SUPPORTED_ABIS[0]);}
     static boolean supported(){return bench() || "arm64-v8a".equals(Build.SUPPORTED_ABIS[0]);}
     private static final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
@@ -41,6 +41,15 @@ final class GuestSession {
         File root=Rootfs.tree(context.getFilesDir(),0,false).toFile();
         if(!new File(root,"usr/bin/dash").isFile())throw new IOException("Нужен распакованный Debian");
         if(bench()&&!new File(root,"ms-translate").isFile())throw new IOException("Сначала подготовьте тестовый AVD");
+        File home=new File(context.getFilesDir(),"home-0");
+        if(home.getParentFile().getUsableSpace()<(320L<<20))throw new IOException("Нужно 320 МиБ свободного места");
+        try{
+            if(!java.nio.file.Files.exists(home.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                Os.mkdir(home.getPath(),0700);
+            android.system.StructStat st=Os.lstat(home.getPath());
+            if(!OsConstants.S_ISDIR(st.st_mode)||st.st_uid!=android.os.Process.myUid()||(st.st_mode&0777)!=0700)
+                throw new IOException("Проверьте права каталога /home");
+        }catch(android.system.ErrnoException e){throw new IOException(e);}
         Attempt a=new Attempt(context.getApplicationInfo().nativeLibraryDir);
         buffer.setLength(0);
         isolation="UNKNOWN";
@@ -52,10 +61,14 @@ final class GuestSession {
     }
     synchronized void send(String line)throws IOException{
         if(state!=Images.State.RUNNING||current==null)throw new IOException("Сеанс не запущен");
-        if(line.length()>2048 || line.indexOf('\n')>=0 || line.indexOf('\r')>=0 || line.indexOf(0)>=0)
-            throw new IOException("Нужна одна строка до 2048 символов");
-        current.enqueue(line);
-        log(line+"\n");
+        if(line.getBytes(StandardCharsets.UTF_8).length>4095 || line.indexOf('\n')>=0 || line.indexOf('\r')>=0 || line.indexOf(0)>=0)
+            throw new IOException("Нужна одна строка до 4095 байт UTF-8");
+        current.enqueue(line+"\n");
+    }
+    synchronized void keys(String data)throws IOException{
+        if(state!=Images.State.RUNNING||current==null)throw new IOException("Сеанс не запущен");
+        if(data.length()>1024)throw new IOException("Слишком длинная последовательность");
+        current.enqueue(data);
     }
     void stop(){Attempt a; synchronized(this){a=current;} if(a!=null)cancel(a,false);}
     private void cancel(Attempt a,boolean timeout){
@@ -97,7 +110,7 @@ final class GuestSession {
             try{
                 writer.execute(()->{
                     try{
-                        output.write((line+"\n").getBytes(StandardCharsets.UTF_8));
+                        output.write(line.getBytes(StandardCharsets.UTF_8));
                         output.flush();
                     }catch(IOException e){if(!ended.get()){log("Ошибка записи\n");failed=true;close();}}
                 });
@@ -130,12 +143,12 @@ final class GuestSession {
                     String s=new String(chunk,0,n);
                     log(s);
                     if(ready)continue;
-                    startup.append(s);
+                    startup.append(s.replace("\r",""));
                     if(startup.length()>8192)throw new IOException("Ошибка протокола запуска");
                     if(!checked && startup.indexOf(POLICY+"\n")>=0){
                         checked=true;
-                        isolation="PARTIALLY_SUPPORTED · chroot/mnt/net/uts/seccomp · PID/IPC shared";
-                        enqueue("printf 'MS_SHELL_%s\\n' READY");
+                        isolation="PARTIALLY_SUPPORTED · chroot/mnt/net/uts/seccomp/pty/home-noexec · PID/IPC shared";
+                        enqueue("printf 'MS_SHELL_%s\\n' READY\n");
                     }
                     if(checked && startup.indexOf("MS_SHELL_READY\n")>=0){
                         synchronized(GuestSession.this){

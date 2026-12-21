@@ -6,6 +6,7 @@
 #include <sys/syscall.h>
 
 #define ALLOW(call) BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_##call,0,1), BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW)
+#define TTY(cmd) BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,cmd,0,1), BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW)
 #define DENY(e) BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ERRNO|(e))
 #ifdef __aarch64__
 #define ARCH AUDIT_ARCH_AARCH64
@@ -25,6 +26,11 @@ static int restrict_calls(void) {
         BPF_JUMP(BPF_JMP|BPF_JSET|BPF_K,CLONE_PARENT|CLONE_NEWNS|CLONE_NEWUSER|
             CLONE_NEWNET|CLONE_NEWPID|CLONE_NEWUTS|CLONE_NEWIPC|CLONE_NEWCGROUP,0,1),
         DENY(EPERM), BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW),
+        // This guest only has a slave PTY and regular files. No TIOCSTI or group changes.
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_ioctl,0,14),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[1])),
+        TTY(TCGETS),TTY(TCSETS),TTY(TCSETSW),TTY(TCSETSF),
+        TTY(TIOCGWINSZ),TTY(TIOCGPGRP),DENY(EPERM),
         ALLOW(read),ALLOW(write),ALLOW(readv),ALLOW(writev),ALLOW(close),ALLOW(pread64),
         ALLOW(pwrite64),ALLOW(lseek),ALLOW(openat),ALLOW(newfstatat),ALLOW(fstat),
         ALLOW(readlinkat),ALLOW(faccessat),ALLOW(fcntl),ALLOW(fsync),ALLOW(fdatasync),

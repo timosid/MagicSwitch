@@ -13,6 +13,7 @@ public class NativeBench {
                 b.add(root+part,b.seq++,0040755,1,new byte[0]);
                 root+=part+"/";
             }
+            b.add("data/user/0/org.magicswitch/files/home-0",b.seq++,0040700,1,new byte[0]);
             final String prefix=root;
             Rootfs.unpack(new File(".local/fixtures/debian.tar.gz"),0,(p,t,m,l,d)->
                 b.entry(prefix+p,t,m,t=='1'?prefix+l:l,d),s->{});

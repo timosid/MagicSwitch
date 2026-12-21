@@ -21,7 +21,13 @@ try{
     & $adb -s $Serial shell am instrument -w org.magicswitch.smoke/org.magicswitch.TerminalSmoke |
         Tee-Object -FilePath $log | ForEach-Object {
             Write-Host $_
-            if($_ -match 'TERMINAL_OPEN' -and !$helper){
+            if($_ -match '^TERMINAL_OPEN(_2)?$'){
+                if($helper){
+                    if(!(Wait-Job $helper -Timeout 90)){throw "First helper still running"}
+                    Receive-Job $helper
+                    if($helper.State -ne "Completed"){throw "First helper failed"}
+                    Remove-Job $helper
+                }
                 $helper=Start-Job -ScriptBlock {
                     param($script,$device)
                     & $script -Serial $device

@@ -76,6 +76,7 @@ public class Main extends Activity {
   if(b!=null)export=b.getString("export");
   home();
  }
+ protected void onResume(){super.onResume();if(box!=null && !busy)home();}
  void home(){
   box.removeAllViews();row("MagicSwitch",30,0xffffffff);
   ActivityManager am=getSystemService(ActivityManager.class);
@@ -102,6 +103,7 @@ public class Main extends Activity {
   m.put("Linux CLI mode",GuestSession.bench()?"x86_64 AVD only / qemu-user + chroot":
       GuestSession.supported()?"ARM64 / chroot":"UNSUPPORTED");
   for(String name:new String[]{"Linux GUI","Linux GPU","Independent session","Android GSI","iOS Experimental"})m.put(name,"UNKNOWN");
+  m.put("Debian home",new File(getFilesDir(),"home-0").isDirectory()?"PRIVATE · persistent":"NOT_CREATED");
   m.put("Guest isolation",GuestSession.INSTANCE.isolation());
   m.put("Guest session",installedDebian?GuestSession.INSTANCE.state().name():"NOT_INSTALLED");
   GuestProbe.append(m,Build.SUPPORTED_ABIS[0]);
@@ -114,6 +116,12 @@ public class Main extends Activity {
    boolean installed=new File(getFilesDir(),"linux-"+id).isDirectory();
    row(Images.names[id]+"   ·   "+(installed?"rootfs распакован":file.isFile()?"архив сохранён":"≈30 MB"),17,0xffccd7e9);
    if(installed && id==0 && GuestSession.supported())action("›_   Терминал Debian",()->startActivity(new Intent(this,Terminal.class)));
+   if(id==0 && new File(getFilesDir(),"home-0").isDirectory())
+    action("Очистить сохранённый /home…",()->new AlertDialog.Builder(this)
+     .setMessage("Удалить все сохранённые файлы Debian в /home? Это необратимо.")
+     .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,which)->task("Удаление…",()->{
+       Rootfs.clearHome(getFilesDir());return "Файлы /home удалены";
+     })).show());
    if(installed)action("Удалить rootfs",()->confirm(id,true));
    else if(file.isFile())action("Распаковать   →   нужно 200 МиБ",()->task("Подготовка…",()->{
     preflight();
@@ -138,7 +146,7 @@ public class Main extends Activity {
   action("Обновить диагностику",this::home);row(txt,15,0xffccd7e9);
  }
  void confirm(int id,boolean tree){
-  new AlertDialog.Builder(this).setMessage("Удалить "+(tree?"rootfs со всеми его данными":"архив")+" "+Images.names[id]+"?")
+  new AlertDialog.Builder(this).setMessage("Удалить "+(tree?"rootfs (сохранённый /home останется)":"архив")+" "+Images.names[id]+"?")
    .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,which)->task("Удаление…",()->{
     if(tree) Rootfs.uninstall(getFilesDir(),id);
     else java.nio.file.Files.deleteIfExists(new File(getFilesDir(),id+".tgz").toPath());

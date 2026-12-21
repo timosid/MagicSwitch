@@ -34,7 +34,10 @@ test "$(cat /tmp/answer)" = 42
 echo "CLI_PASS_$(cat /tmp/answer)"
 """
 if a.chroot:
-    check = b"""test ! -e /data && test ! -e /dev/block && test ! -e /proc/self || exit 21
+    check = b"""test -t 0 && test -t 1 && test -t 2 || exit 24
+stty size
+test "$HOME" = /home && echo 42 > ~/answer && test "$(cat ~/answer)" = 42 || exit 25
+test ! -e /data && test ! -e /dev/block && test ! -e /proc/self || exit 21
 if (echo 1 >/etc/ms-test) 2>/tmp/errors; then exit 22; fi
 if (kill -0 $$) 2>/tmp/errors; then exit 23; fi
 echo RESTRICTIONS_OK
@@ -52,7 +55,7 @@ with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                     for byte in command:
                         vm.stdin.write(bytes([byte]))
                         vm.stdin.flush()
-                        time.sleep(.02)
+                        time.sleep(.008)
                     time.sleep(.4)
             if line.strip()==b"SHELL_EXIT":
                 sys.exit("Shell exited before completing checks")

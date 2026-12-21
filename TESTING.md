@@ -1,6 +1,24 @@
-# Проверка 0.3
+# Проверка 0.4
 
 Все команды выполняются в PowerShell 7 из корня проекта. Подробные требования в BUILD.md.
+
+## Проверка 0.4 на двух архитектурах
+
+После подготовки SDK, NDK и отдельного загруженного userdebug AVD, как описано ниже, выполните
+
+```powershell
+./scripts/fixtures.ps1 -Bench
+./scripts/translator.ps1
+./scripts/test.ps1
+./scripts/bench.ps1 -Posix
+./scripts/arm-test.ps1
+./build.ps1
+./scripts/build-smoke.ps1 .local/fixtures/debian.tar.gz
+./scripts/terminal-test.ps1 -Serial emulator-5574 -Install
+python scripts/weston.py
+```
+
+Два запуска помощника обязательны. Для ручного режима повторите avd-session.ps1 при TERMINAL_OPEN_2. Тест проверяет isatty, stty size, отправку частей строки, прерывание ввода и новый сеанс после остановки. Во второй сессии проверяются сохранённый файл в /home и отсутствие старого /tmp/answer. POSIX-тест проверяет отдельное удаление home с вложенной ссылкой наружу. [Зависимости и проверка Weston](docs/WESTON.md).
 
 ## Проверки на хосте
 

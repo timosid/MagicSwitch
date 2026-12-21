@@ -18,6 +18,8 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <pty.h>
+#include <sys/file.h>
 #include "profile.h"
 
 #define CHECK(x) do { if ((x)<0) { dprintf(2,"MS_ERROR %s errno=%d\n",#x,errno); _exit(125); } } while(0)
@@ -44,7 +46,7 @@ static void close_extra(void) {
     for(int i=3;i<(int)r.rlim_max;i++)close(i);
 }
 static void guest(uid_t uid,pid_t parent) {
-    CHECK(setpgid(0,0));
+
     CHECK(unshare(CLONE_NEWNS|CLONE_NEWNET|CLONE_NEWUTS));
     CHECK(mount(NULL,"/",NULL,MS_REC|MS_PRIVATE,NULL));
     CHECK(sethostname("debian",6));
@@ -60,6 +62,24 @@ static void guest(uid_t uid,pid_t parent) {
     struct statvfs v;
     CHECK(statvfs(".",&v));
     REQUIRE((v.f_flag&(ST_RDONLY|ST_NOSUID|ST_NODEV))==(ST_RDONLY|ST_NOSUID|ST_NODEV));
+    // Source and destination are pinned by descriptors, never guest-provided paths.
+    int source=directory(files,"home-0",uid);
+    struct stat mode;
+    CHECK(fstat(source,&mode));
+    REQUIRE((mode.st_mode&0777)==0700);
+    int target=directory(top,"home",uid);
+    char path[64];
+    snprintf(path,sizeof(path),"/proc/self/fd/%d",source);
+    CHECK(fchdir(target));
+    CHECK(mount(path,".",NULL,MS_BIND,NULL));
+    int home=directory(top,"home",uid);
+    CHECK(fchdir(home));
+    struct stat actual;
+    CHECK(fstat(home,&actual));
+    REQUIRE(actual.st_dev==mode.st_dev && actual.st_ino==mode.st_ino);
+    CHECK(mount(NULL,".",NULL,MS_BIND|MS_REMOUNT|MS_NOEXEC|MS_NOSUID|MS_NODEV,NULL));
+    CHECK(statvfs(".",&v));
+    REQUIRE((v.f_flag&(ST_RDONLY|ST_NOSUID|ST_NODEV|ST_NOEXEC))==(ST_NOSUID|ST_NODEV|ST_NOEXEC));
     int temp=directory(top,"tmp",uid);
     CHECK(fchdir(temp));
     CHECK(mount("tmpfs",".","tmpfs",MS_NODEV|MS_NOSUID|MS_NOEXEC,"size=32m,mode=1777"));
@@ -84,17 +104,21 @@ static void guest(uid_t uid,pid_t parent) {
     CHECK(syscall(__NR_capset,&h,caps));
     CHECK(syscall(__NR_capget,&h,caps));
     REQUIRE(!(caps[0].effective|caps[1].effective|caps[0].permitted|caps[1].permitted));
-    CHECK(chdir("/tmp"));
+    CHECK(chdir("/home"));
+    umask(0077);
     CHECK(restrict_calls());
     REQUIRE(socket(AF_INET,SOCK_STREAM,0)==-1 && errno==ENOSYS);
-    REQUIRE(access("/data",F_OK)!=0 && access("/proc/self",F_OK)!=0 && access("/dev/block",F_OK)!=0);
-    const char ready[]="MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp\n";
+    const char *hidden[]={"/data","/proc/self","/dev/block","/sys/class","/dev/binder"};
+    for(size_t i=0;i<sizeof(hidden)/sizeof(*hidden);i++)
+        REQUIRE(fstatat(AT_FDCWD,hidden[i],&actual,AT_SYMLINK_NOFOLLOW)==-1 && errno==ENOENT);
+    REQUIRE(isatty(0) && isatty(1) && isatty(2));
+    const char ready[]="MS_ISOLATED chroot mnt net uts ro nodev nosuid tmpfs uid-drop caps=0 nnp seccomp pty home-noexec\n";
     CHECK(write(1,ready,sizeof(ready)-1));
-    char *env[]={"PATH=/usr/bin:/bin","HOME=/tmp","TMPDIR=/tmp","LANG=C.UTF-8","TERM=dumb","PS1=debian$ ",NULL};
+    char *env[]={"PATH=/usr/bin:/bin","HOME=/home","TMPDIR=/tmp","LANG=C.UTF-8","TERM=dumb","PS1=debian$ ",NULL};
 #ifdef __x86_64__
-    char *args[]={"/ms-translate","/bin/dash","-i",NULL};
+    char *args[]={"/ms-translate","/bin/dash","+m","-i",NULL};
 #else
-    char *args[]={"/bin/dash","-i",NULL};
+    char *args[]={"/bin/dash","+m","-i",NULL};
 #endif
     CHECK(execve(args[0],args,env));
 }
@@ -102,7 +126,7 @@ static void guest(uid_t uid,pid_t parent) {
 // One-shot userdebug AVD transport. No listener or command interpreter runs as root.
 static void connect_test(uid_t uid) {
     struct sockaddr_un a={.sun_family=AF_UNIX};
-    const char name[]="org.magicswitch.avd.v3";
+    const char name[]="org.magicswitch.avd.v4";
     memcpy(a.sun_path+1,name,sizeof(name)-1);
     for(int i=0;i<600;i++){
         int s=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0);
@@ -122,11 +146,42 @@ static void connect_test(uid_t uid) {
     _exit(124);
 }
 #endif
-static int transfer(int src,int dst){
-    char buf[4096];
-    ssize_t n=read(src,buf,sizeof(buf));
-    if(n<=0)return -1;
-    return write(dst,buf,n)==n?0:-1;
+// Bounded nonblocking relay. Never write into a stalled PTY while the app is closing.
+struct queue { unsigned char data[4096]; size_t pos,end; };
+static int pump(struct queue *q,int src,int dst,short from,short to){
+    if(q->end==0 && (from&(POLLIN|POLLHUP|POLLERR))){
+        ssize_t n=read(src,q->data,sizeof(q->data));
+        if(n<0 && (errno==EAGAIN||errno==EINTR))return 0;
+        if(n<=0)return -1;
+        q->end=n;
+    }
+    if(q->end && (to&POLLOUT)){
+        ssize_t n=write(dst,q->data+q->pos,q->end-q->pos);
+        if(n<0 && (errno==EAGAIN||errno==EINTR))return 0;
+        if(n<=0)return -1;
+        q->pos+=n;
+        if(q->pos==q->end)q->pos=q->end=0;
+    }
+    return 0;
+}
+static void relay(int master,pid_t child,int storage){
+    struct queue in={0},out={0};
+    for(;;){
+        struct pollfd fds[]={{0,in.end?0:POLLIN,0},{1,out.end?POLLOUT:0,0},
+            {master,(out.end?0:POLLIN)|(in.end?POLLOUT:0),0}};
+        int n=poll(fds,3,1000);
+        if(n<0 && errno==EINTR)continue;
+        if(n<0 || (fds[0].revents&(POLLHUP|POLLERR|POLLNVAL)) ||
+                  (fds[1].revents&(POLLHUP|POLLERR|POLLNVAL)))break;
+        if(pump(&out,master,1,fds[2].revents,fds[1].revents)<0)break;
+        if(pump(&in,0,master,fds[0].revents,fds[2].revents)<0)break;
+        siginfo_t info={0};
+        if(waitid(P_PID,child,&info,WEXITED|WNOHANG|WNOWAIT)<0)break;
+        if(info.si_pid && !out.end && !(fds[2].revents&POLLIN))break;
+        struct statvfs space;
+        if(fstatvfs(storage,&space)<0 || (space.f_blocks &&
+           (uint64_t)space.f_bavail*space.f_frsize<(256ULL<<20)))break;
+    }
 }
 int main(void) {
     REQUIRE(getuid()==0);
@@ -136,25 +191,40 @@ int main(void) {
 #ifdef __x86_64__
     connect_test(s.st_uid);
 #endif
-    int in[2],out[2];
-    CHECK(pipe2(in,O_CLOEXEC));
-    CHECK(pipe2(out,O_CLOEXEC));
+#ifdef MS_ARM_BENCH
+    // Only the disposable RAM machine needs a host devpts and proc.
+    REQUIRE(getpid()==1);
+    CHECK(mkdir("/proc",0755));
+    CHECK(mount("proc","/proc","proc",0,NULL));
+    CHECK(mkdir("/dev/pts",0755));
+    CHECK(mount("devpts","/dev/pts","devpts",0,"ptmxmode=0666"));
+    CHECK(symlink("pts/ptmx","/dev/ptmx"));
+#endif
+    int storage=directory(AT_FDCWD,APP,s.st_uid);
+    CHECK(flock(storage,LOCK_EX|LOCK_NB));
+    int master,slave;
+    CHECK(openpty(&master,&slave,NULL,NULL,NULL));
+    struct winsize size={.ws_row=24,.ws_col=80};
+    CHECK(ioctl(slave,TIOCSWINSZ,&size));
+    for(int i=0;i<3;i++){
+        int fd=i==2?master:i;
+        CHECK(fcntl(fd,F_SETFL,fcntl(fd,F_GETFL)|O_NONBLOCK));
+    }
     pid_t parent=getpid();
     pid_t child=fork();
     CHECK(child);
     if(!child){
-        CHECK(dup2(in[0],0)); CHECK(dup2(out[1],1)); CHECK(dup2(out[1],2));
+        close(master);
+        CHECK(setsid());
+        CHECK(ioctl(slave,TIOCSCTTY,0));
+        for(int i=0;i<3;i++)CHECK(dup2(slave,i));
         guest(s.st_uid,parent);
         _exit(125);
     }
-    close(in[0]); close(out[1]);
+    close(slave);
     signal(SIGPIPE,SIG_IGN);
-    // Keep the leader unreaped until its whole process group is gone.
-    struct pollfd fds[]={{0,POLLIN,0},{out[0],POLLIN,0}};
-    while(poll(fds,2,900000)>0){
-        if(fds[1].revents && transfer(out[0],1)<0)break;
-        if(fds[0].revents && transfer(0,in[1])<0)break;
-    }
+    relay(master,child,storage);
+    close(master);
     kill(-child,SIGKILL);
     kill(child,SIGKILL);
     int status=0;

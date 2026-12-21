@@ -18,4 +18,6 @@ $actual=& $adb -s $Serial shell sha256sum $native
 if($actual -notmatch "^$expected "){throw "Installed helper differs from the local build"}
 Write-Host "Waiting for a single MagicSwitch terminal"
 & $adb -s $Serial shell su 0 $native
-if($LASTEXITCODE -notin 0,137){throw "AVD helper exit $LASTEXITCODE"}
+# Closing the PTY master may deliver SIGHUP before group teardown.
+if($LASTEXITCODE -eq 129){Write-Host "PTY closed (SIGHUP)"}
+if($LASTEXITCODE -notin 0,129,137){throw "AVD helper exit $LASTEXITCODE"}

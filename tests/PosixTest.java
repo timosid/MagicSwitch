@@ -38,8 +38,15 @@ public class PosixTest {
             try { Rootfs.install(f,id,s->{}); throw new AssertionError(); }
             catch(IOException expected){check(expected.getMessage().equals("Already installed"));}
             Files.createSymbolicLink(tree.resolve("outside"),dir);
+            Path home=Files.createDirectory(dir.resolve("home-0"));
+            Files.createSymbolicLink(home.resolve("outside"),dir);
+            Files.write(home.resolve("save"),new byte[]{42});
             Rootfs.uninstall(f,id);
             Rootfs.uninstall(f,id);
+            check(Files.readAllBytes(home.resolve("save"))[0]==42);
+            Rootfs.clearHome(f);
+            Rootfs.clearHome(f);
+            check(!Files.exists(home));
             check(!Files.exists(tree) && !Files.exists(stage) && Files.exists(outside));
             Files.delete(arc);
             System.out.println("POSIX_PASS "+Images.names[id]+" "+n);
