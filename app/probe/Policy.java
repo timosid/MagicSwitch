@@ -1,0 +1,61 @@
+package org.magicswitch.probe;
+
+import java.util.*;
+
+final class Policy {
+    static final String[] REQUIRED={"mnt","net","uts","ipc","pid","chroot","nnp","drop","paths","seccomp"};
+    static final String[] BOOT={"ro.boot.verifiedbootstate","ro.boot.veritymode","ro.boot.vbmeta.device_state","ro.boot.flash.locked"};
+    static final String[] VALUES={"green","enforcing","locked","1"};
+    static String command(String dir){
+        if(!dir.matches("/data/app/[A-Za-z0-9_~=+.-]+/org[.]magicswitch[.]probe-[A-Za-z0-9_~=+-]+/lib/(arm64|x86_64)") &&
+           !dir.matches("/data/app/org[.]magicswitch[.]probe-[A-Za-z0-9_~=+-]+/lib/(arm64|x86_64)"))
+            throw new IllegalArgumentException("Untrusted native path");
+        if(dir.contains("/../")||dir.contains("/./"))throw new IllegalArgumentException("Path");
+        return "exec "+dir+"/libmsprobe.so";
+    }
+    static Map<String,String> parse(String text){
+        String[] lines=text.replace("\r\n","\n").split("\n",-1);
+        if(text.length()>4096||lines.length<4||!lines[0].equals("MS_PROBE_052")||
+           !lines[1].equals("uid=0")||!lines[lines.length-2].equals("MS_PROBE_END")||
+           !lines[lines.length-1].isEmpty())throw new IllegalArgumentException("Incomplete");
+        Map<String,String> out=new LinkedHashMap<>();
+        for(int i=1;i<lines.length-2;i++){
+            int split=lines[i].indexOf('=');
+            if(split<1)throw new IllegalArgumentException("Field");
+            String k=lines[i].substring(0,split),v=lines[i].substring(split+1).trim();
+            boolean ok;
+            switch(k){
+                case "uid":ok=v.equals("0");break;
+                case "selinux":ok=v.matches("ENFORCING|PERMISSIVE|UNKNOWN");break;
+                case "context":ok=v.matches("UNKNOWN|u:r:[a-zA-Z0-9_]+:s0(:[c0-9,.]+)?");break;
+                case "gpu":ok=v.matches("UNKNOWN|(?i:Adreno[ a-zA-Z0-9()._-]{1,48})");break;
+                case "kgsl":ok=v.matches("VISIBLE|UNKNOWN");break;
+                case "effective":ok=v.matches("[0-9a-f]{16}");break;
+                default:ok=(Arrays.asList(REQUIRED).contains(k)||k.matches("owner|directory|capget"))&&
+                           v.matches("PASS|ERR_[1-9][0-9]{0,3}");
+            }
+            if(!ok||out.put(k,v)!=null)throw new IllegalArgumentException("Invalid field");
+        }
+        return out;
+    }
+    static void capabilities(Map<String,String> m){
+        String mask=m.get("effective");
+        if(mask==null||!mask.matches("[a-f0-9]{16}"))return;
+        long bits=Long.parseUnsignedLong(mask,16);
+        String[] names={"SETGID","SETUID","SYS_CHROOT","SYS_ADMIN"};
+        int[] positions={6,7,18,21};
+        for(int i=0;i<positions.length;i++)
+            m.put("CAP_"+names[i],(bits&(1L<<positions[i]))!=0?"PRESENT":"MISSING");
+    }
+    static String assess(Map<String,String> m){
+        if(!"0".equals(m.get("uid")))return "BLOCKED";
+        if(!"ENFORCING".equals(m.get("selinux")))return "BLOCKED";
+        for(int i=0;i<BOOT.length;i++)if(!VALUES[i].equals(m.get(BOOT[i])))return "BLOCKED";
+        for(String k:REQUIRED)if(!"PASS".equals(m.get(k)))return "BLOCKED";
+        for(String v:m.values())if(v.startsWith("ERR_"))return "BLOCKED";
+        String mask=m.get("effective");
+        if(mask==null||!mask.matches("[a-f0-9]{16}"))return "BLOCKED";
+        long need=(1L<<6)|(1L<<7)|(1L<<18)|(1L<<21);
+        return (Long.parseUnsignedLong(mask,16)&need)==need?"CHECKS_PASSED_ONLY":"BLOCKED";
+    }
+}

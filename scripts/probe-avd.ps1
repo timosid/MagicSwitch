@@ -1,0 +1,50 @@
+param([string]$Serial="emulator-5574")
+$ErrorActionPreference="Stop"
+Set-Location "$PSScriptRoot/.."
+if($Serial -notmatch '^emulator-[0-9]+$'){throw "Emulator required"}
+$sdk=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{"$PWD/.local/sdk"}
+$adb="$sdk/platform-tools/adb.exe"
+$apk="out/MagicSwitch-RootProbe-0.5.2.apk"
+function Invoke-ProbeAdb {
+    & $adb -s $Serial @args
+    if($LASTEXITCODE){throw "AVD command failed"}
+}
+function Read-ProbeHost {
+    Invoke-ProbeAdb shell 'getenforce; getprop ro.boot.veritymode; pidof system_server; cat /proc/self/mounts' |
+        Where-Object {$_ -match '^(Enforcing|Permissive|enforcing|logging|[0-9]+$|[^ ]+ /(system|system_ext|vendor|product|odm|metadata|data)? )'}
+}
+$info=Invoke-ProbeAdb shell 'getprop ro.kernel.qemu;getprop ro.build.type;getprop ro.product.cpu.abi;getprop ro.build.version.sdk;getprop sys.boot_completed'
+if(($info -join ',') -ne '1,userdebug,x86_64,35,1'){throw "Dedicated booted AOSP API 35 x86_64 userdebug AVD required"}
+$before=Read-ProbeHost
+if("Enforcing" -cnotin $before -or $before.Count -lt 5){throw "Missing baseline"}
+Invoke-ProbeAdb install --no-incremental -r $apk
+$line=Invoke-ProbeAdb shell pm path org.magicswitch.probe
+if($line -notmatch '^package:(/data/app/[a-zA-Z0-9_=+~-]+/org\.magicswitch\.probe-[a-zA-Z0-9_=+~-]+)/base\.apk$'){throw "Unknown install path"}
+$base=$Matches[1]
+$native="$base/lib/x86_64/libmsprobe.so"
+if((Invoke-ProbeAdb shell sha256sum "$base/base.apk") -notmatch "^$((Get-FileHash $apk).Hash) "){throw "APK mismatch"}
+$zip=[System.IO.Compression.ZipFile]::OpenRead("$PWD/$apk")
+try {
+    $stream=$zip.GetEntry("lib/x86_64/libmsprobe.so").Open()
+    try {$digest=(Get-FileHash -InputStream $stream).Hash} finally {$stream.Dispose()}
+} finally {$zip.Dispose()}
+if((Invoke-ProbeAdb shell sha256sum $native) -notmatch "^$digest "){throw "Helper mismatch"}
+Invoke-ProbeAdb shell am start -W -n org.magicswitch.probe/.Probe
+Start-Sleep 8
+& $adb -s $Serial shell $native
+if($LASTEXITCODE -ne 77){throw "Expected explicit rejection of non-root helper invocation"}
+Write-Host "NON_ROOT_DENIED"
+$report=Invoke-ProbeAdb shell su 0 $native
+$report | Tee-Object out/probe-avd.txt
+$after=Read-ProbeHost
+if(Compare-Object $before $after){throw "Host state changed"}
+if((Invoke-ProbeAdb shell 'ps -A | grep -E "libmsprobe|libmsguest|libmsgui|ms-translate|weston" || echo CLEAN') -ne 'CLEAN'){throw "Unexpected process"}
+Write-Host "HOST_UNCHANGED NO_GUEST_PROCESS"
+if($report[0] -ne "MS_PROBE_052" -or $report[-1] -ne "MS_PROBE_END"){throw "Incomplete report"}
+foreach($k in 'mnt','net','uts','chroot','nnp','drop','paths','seccomp'){
+    if("$k=PASS" -cnotin $report){throw "Blocked check $k"}
+}
+if("pid=PASS" -cnotin $report -or "ipc=PASS" -cnotin $report){
+    Write-Host "ISOLATION_BLOCKED PID_OR_IPC_UNCONFIRMED"
+}
+Write-Host "AVD_DIAGNOSTIC_COMPLETED"

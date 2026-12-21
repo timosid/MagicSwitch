@@ -38,3 +38,7 @@ MIT в корне относится к авторскому коду MagicSwitc
 ## 0.5.1 · публикация
 
 Скрипты scripts/build-inspect.ps1 и scripts/build-lab.ps1 без параметров собирают неподписанные APK в out и проверяют их состав. Второй требует NDK. Для параметра -Sign задайте переменные среды MS_INSPECT_KEY и MS_INSPECT_PASSWORD либо MS_LAB_KEY и MS_LAB_PASSWORD. KEY указывает на локальное хранилище с единственным ключом подписи, пароль ключа совпадает с паролем хранилища. Храните их вне Git. Для обновлений используйте тот же ключ. У сборок разные идентификаторы и сертификаты. [Установка и ограничения](docs/ISOLATION.md).
+
+## 0.5.2 · Root Probe
+
+PowerShell 7, JDK 17, Python 3, Android SDK 35, build-tools 35.0.0 и NDK 27.2.12479018. Команда ./scripts/build-probe.ps1 создаёт out/probe-unsigned.apk, компилирует оба ABI и проверяет состав APK и импорты ELF. Вариант -Sign читает MS_PROBE_KEY (путь к хранилищу с единственным ключом) и MS_PROBE_PASSWORD (общий пароль хранилища и ключа) из среды. Результат out/MagicSwitch-RootProbe-0.5.2.apk. Ключи и пароли не включаются в Git. Сборка не использует графические пакеты или rootfs.

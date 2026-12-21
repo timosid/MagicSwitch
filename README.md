@@ -1,3 +1,9 @@
+# MagicSwitch 0.5.2 · Root Probe
+
+[Скачать APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.2) · [Что проверяется и как читать отчёт](docs/ROOT_PROBE.md)
+
+Отдельная диагностика профиля HONOR ALI-NX1. Привилегированные проверки выполняются только после явного запроса su. Без запуска гостей, сетевого разрешения и монтирования. На физическом HONOR с ReSukiSU проверка не проводилась.
+
 # MagicSwitch 0.5.1
 
 [Скачать APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.1) · [Изоляция и установка](docs/ISOLATION.md)

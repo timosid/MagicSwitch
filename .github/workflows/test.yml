@@ -21,6 +21,8 @@ jobs:
       - run: echo "ANDROID_NDK_HOME=$env:ANDROID_HOME/ndk/27.2.12479018" >> $env:GITHUB_ENV
       - run: ./scripts/fixtures.ps1
       - run: ./scripts/test.ps1
+      - run: ./scripts/probe-test.ps1
+      - run: ./scripts/build-probe.ps1
       - run: ./scripts/build-inspect.ps1
       - run: ./scripts/build-lab.ps1
       - run: ./build.ps1
