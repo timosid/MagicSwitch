@@ -23,12 +23,13 @@ public final class Terminal extends Activity {
         t.setPadding(dp(6),dp(10),dp(6),dp(10));return t;
     }
     void error(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+    boolean admin;
     void startGuest(){
         try{
             int level=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
             if(level<20||getSystemService(PowerManager.class).getCurrentThermalStatus()>=3)
                 throw new IOException("Проверьте заряд и температуру");
-            session.start(this);
+            session.start(this,admin);
         }catch(IOException e){error(e);}
     }
     void sendLine(){
@@ -88,10 +89,11 @@ public final class Terminal extends Activity {
     };
     public void onCreate(Bundle b){
         super.onCreate(b);
+        admin=getIntent().getBooleanExtra("admin",false);
         LinearLayout page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);page.setFitsSystemWindows(true);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(12),dp(32),dp(12),dp(38));
-        page.addView(label("Debian 13   /   PTY 80×24",23,Color.WHITE));
+        page.addView(label(admin?"Debian 13   /   UID 0":"Debian 13   /   PTY 80×24",23,Color.WHITE));
         status=label("",15,0xff80efd5);page.addView(status);
         scroll=new ScrollView(this);scroll.setBackgroundColor(0xff10151c);
         output=label("",14,0xffddece9);output.setTypeface(Typeface.MONOSPACE);
@@ -116,8 +118,8 @@ public final class Terminal extends Activity {
         entry.addView(raw);
         toggle=new Button(this);toggle.setOnClickListener(v->{
             if(session.active()){session.stop();return;}
-            new AlertDialog.Builder(this).setTitle("Открыть сеанс Debian?")
-                .setMessage("Только для отдельного стенда. Для изоляции нужен root. Сеть выключена, корень только для чтения. /home сохраняется в приложении без общей квоты, /tmp очищается при выходе. PID и IPC общие с Android.")
+            new AlertDialog.Builder(this).setTitle(admin?"Запустить Debian с UID 0?":"Открыть сеанс Debian?")
+                .setMessage(admin?"Отдельный записываемый rootfs в /data/local/magicswitch останется после удаления APK. Для первого запуска загрузите архив Debian 13 slim. Общие UID 0, сеть и PID с Android. DNS 1.1.1.1 и 9.9.9.9. Нет общей квоты. Только для доверенного ПО и стенда.": "Только для отдельного стенда. Для изоляции нужен root. Сеть выключена, корень только для чтения. /home сохраняется в приложении без общей квоты, /tmp очищается при выходе. PID и IPC общие с Android.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->startGuest()).show();
         });
         page.addView(toggle);

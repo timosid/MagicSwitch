@@ -19,6 +19,8 @@ final class RuntimeProfile {
   m.put("Guest session",installedDebian?GuestSession.INSTANCE.state().name():"NOT_INSTALLED");
  }
  static void graphics(Main a){
+  if("org.magicswitch.local".equals(a.getPackageName()))
+   a.action("Debian   /   UID 0  ·  сеть и APT",()->a.startActivity(new Intent(a,Terminal.class).putExtra("admin",true)));
   if(GuestSession.supported())a.action("▣   Weston   /   графический сеанс",()->a.startActivity(new Intent(a,Desktop.class)));
  }
  static void terminal(Main a){

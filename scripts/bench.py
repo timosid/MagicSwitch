@@ -12,6 +12,7 @@ args.add_argument("--qemu", default=".local/qemu/qemu-system-aarch64.exe")
 args.add_argument("--kernel", default=".local/linux")
 args.add_argument("--interactive", action="store_true")
 args.add_argument("--chroot", action="store_true")
+args.add_argument("--admin",action="store_true")
 a = args.parse_args()
 if hashlib.sha256(Path(a.kernel).read_bytes()).hexdigest() != "0c57da85c644612106cba32d3528151c73b752ad72eb0f20b898f677406e5e65":
     sys.exit("Unexpected Debian kernel SHA-256")
@@ -33,7 +34,15 @@ dpkg --print-architecture
 test "$(cat /tmp/answer)" = 42
 echo "CLI_PASS_$(cat /tmp/answer)"
 """
-if a.chroot:
+if a.admin:
+    check=b"""test "$(id -u)" = 0 && test "$(id -g)" = 0 || exit 21
+test ! -e /data && test ! -e /proc/self && test ! -e /dev/block || exit 22
+echo token >/etc/ms-test && test "$(cat /etc/ms-test)" = token || exit 23
+if kill -0 $$; then exit 24; fi
+apt-get -s install dash || exit 25
+echo ADMIN_OK
+""" + check
+elif a.chroot:
     check = b"""test -t 0 && test -t 1 && test -t 2 || exit 24
 stty size
 test "$HOME" = /home && echo 42 > ~/answer && test "$(cat ~/answer)" = 42 || exit 25
@@ -52,7 +61,7 @@ with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
     try:
         for line in vm.stdout:
             print(line.decode(errors="replace").rstrip(),flush=True)
-            if (line.startswith(b"MS_ISOLATED ") if a.chroot else line.strip()==b"MAGIC_READY"):
+            if (line.startswith(b"MS_ADMIN " if a.admin else b"MS_ISOLATED ") if a.chroot else line.strip()==b"MAGIC_READY"):
                 time.sleep(1)
                 for command in check.splitlines(keepends=True):
                     for byte in command:

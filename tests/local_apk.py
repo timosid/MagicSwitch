@@ -6,7 +6,7 @@ from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as apk:
     if apk.testzip() is not None:
         raise ValueError("CRC")
-    for lib in ("guest","gui"):
+    for lib in ("guest","gui","admin"):
         image=apk.read(f"lib/arm64-v8a/libms{lib}.so")
         if image[18:20]!=bytes((183,0)) or b"/data/user/0/org.magicswitch.local\0" not in image:
             raise ValueError(lib)

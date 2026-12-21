@@ -56,6 +56,9 @@ static void close_extra(void) {
 #define TREE "linux-0"
 #define ENDPOINT "org.magicswitch.avd.v4"
 #endif
+#ifdef MS_ADMIN
+#include "admin.h"
+#else
 static void guest(uid_t uid,pid_t parent) {
 
     CHECK(unshare(CLONE_NEWNS|CLONE_NEWNET|CLONE_NEWUTS));
@@ -144,6 +147,7 @@ static void guest(uid_t uid,pid_t parent) {
 #endif
     CHECK(execve(args[0],args,env));
 }
+#endif
 #ifdef __x86_64__
 // One-shot userdebug AVD transport. No listener or command interpreter runs as root.
 static void connect_test(uid_t uid) {
@@ -224,6 +228,9 @@ int main(void) {
 #endif
     int storage=directory(AT_FDCWD,APP,s.st_uid);
     CHECK(flock(storage,LOCK_EX|LOCK_NB));
+#ifdef MS_ADMIN
+    prepare_admin(storage,s.st_uid);
+#endif
     int master,slave;
 #ifdef MS_GRAPHICS
     int channel[2];

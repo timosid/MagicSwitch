@@ -35,9 +35,13 @@ final class GuestSession {
         revision++;
     }
     private synchronized void set(Images.State s){state=s;revision++;}
-    synchronized void start(Context context) throws IOException {
+    synchronized void start(Context context) throws IOException {start(context,false);}
+    synchronized void start(Context context,boolean admin) throws IOException {
+        if(admin&&(bench()||!"org.magicswitch.local".equals(context.getPackageName())))
+            throw new IOException("Local ARM64 only");
         if(active() || Main.busy || Desktop.active.get())throw new IOException("Операция уже выполняется");
         if(!supported())throw new IOException("Неподдерживаемая ABI");
+        if(!admin){
         File root=Rootfs.tree(context.getFilesDir(),0,false).toFile();
         if(!new File(root,"usr/bin/dash").isFile())throw new IOException("Нужен распакованный Debian");
         if(bench()&&!new File(root,"ms-translate").isFile())throw new IOException("Сначала подготовьте тестовый AVD");
@@ -50,7 +54,8 @@ final class GuestSession {
             if(!OsConstants.S_ISDIR(st.st_mode)||st.st_uid!=android.os.Process.myUid()||(st.st_mode&0777)!=0700)
                 throw new IOException("Проверьте права каталога /home");
         }catch(android.system.ErrnoException e){throw new IOException(e);}
-        Attempt a=new Attempt(context.getApplicationInfo().nativeLibraryDir);
+        }
+        Attempt a=new Attempt(context.getApplicationInfo().nativeLibraryDir,admin);
         buffer.setLength(0);
         isolation="UNKNOWN";
         current=a;
@@ -90,7 +95,8 @@ final class GuestSession {
         volatile java.lang.Process process;
         volatile OutputStream output;
         ScheduledFuture<?> deadline;
-        Attempt(String dir){this.dir=dir;}
+        final boolean admin;
+        Attempt(String dir,boolean admin){this.dir=dir;this.admin=admin;}
         InputStream open()throws Exception{
             if(bench()){
                 server=new LocalServerSocket(SOCKET);
@@ -100,7 +106,7 @@ final class GuestSession {
                 output=socket.getOutputStream();
                 return socket.getInputStream();
             }
-            File launcher=new File(dir,"libmsguest.so");
+            File launcher=new File(dir,admin?"libmsadmin.so":"libmsguest.so");
             if(!dir.matches("/data/app/[a-zA-Z0-9_./=+~-]+")||!launcher.canExecute())throw new IOException("Путь к помощнику недоступен");
             process=new ProcessBuilder("su","-c","exec "+launcher.getAbsolutePath()).redirectErrorStream(true).start();
             output=process.getOutputStream();
@@ -145,9 +151,9 @@ final class GuestSession {
                     if(ready)continue;
                     startup.append(s.replace("\r",""));
                     if(startup.length()>8192)throw new IOException("Ошибка протокола запуска");
-                    if(!checked && startup.indexOf(POLICY+"\n")>=0){
+                    if(!checked && startup.indexOf((admin?"MS_ADMIN uid=0 caps=0 seccomp shared-net":POLICY)+"\n")>=0){
                         checked=true;
-                        isolation="PARTIALLY_SUPPORTED · chroot/mnt/net/uts/seccomp/pty/home-noexec · PID/IPC shared";
+                        isolation=admin?"UID 0 · caps=0 · shared network":"PARTIALLY_SUPPORTED · chroot/mnt/net/uts/seccomp/pty/home-noexec · PID/IPC shared";
                         enqueue("printf 'MS_SHELL_%s\\n' READY\n");
                     }
                     if(checked && startup.indexOf("MS_SHELL_READY\n")>=0){

@@ -31,6 +31,26 @@ static int restrict_calls(void) {
         BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[1])),
         TTY(TCGETS),TTY(TCSETS),TTY(TCSETSW),TTY(TCSETSF),
         TTY(TIOCGWINSZ),TTY(TIOCGPGRP),DENY(EPERM),
+#ifdef MS_ADMIN
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socket,0,10),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[0])),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,AF_INET,2,0),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,AF_INET6,1,0),
+        DENY(EAFNOSUPPORT),
+        BPF_STMT(BPF_LD|BPF_W|BPF_ABS,offsetof(struct seccomp_data,args[1])),
+        BPF_STMT(BPF_ALU|BPF_AND|BPF_K,15),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,SOCK_STREAM,1,0),
+        BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,SOCK_DGRAM,0,1),
+        BPF_STMT(BPF_RET|BPF_K,SECCOMP_RET_ALLOW),
+        DENY(EPERM),
+        ALLOW(socketpair),ALLOW(connect),ALLOW(sendto),ALLOW(recvfrom),ALLOW(shutdown),
+        ALLOW(sendmsg),ALLOW(recvmsg),ALLOW(getsockopt),ALLOW(setsockopt),
+        ALLOW(getsockname),ALLOW(getpeername),ALLOW(flock),ALLOW(fallocate),
+        ALLOW(fchmod),ALLOW(fchmodat),ALLOW(fchown),ALLOW(fchownat),ALLOW(linkat),
+        ALLOW(symlinkat),ALLOW(utimensat),ALLOW(renameat2),ALLOW(syncfs),
+        ALLOW(getresuid),ALLOW(getresgid),ALLOW(getxattr),ALLOW(lgetxattr),ALLOW(fgetxattr),
+        ALLOW(close_range),ALLOW(sendfile),ALLOW(copy_file_range),ALLOW(capget),
+#endif
 #ifdef MS_GRAPHICS
         // Filesystem socket names live under chroot, abstract names in the private network namespace.
         BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K,__NR_socket,0,4),

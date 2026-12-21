@@ -1,6 +1,6 @@
-# MagicSwitch 0.5.9 Local
+# MagicSwitch 0.6.0 Local
 
-[MagicSwitch Local 0.5.9](docs/LOCAL059.md) · [Скачать ARM64 APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.9). Debian CLI и Weston работают локально в отдельных chroot. Требуются разрешённый su и подготовленные файлы. Графика через Android Surface.
+[MagicSwitch Local 0.6.0](docs/ADMIN060.md) · [Скачать ARM64 APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.0). Отдельный записываемый Debian с UID 0, сетью и APT. Для доверенных стендов. Данные администратора переживают удаление APK.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 
