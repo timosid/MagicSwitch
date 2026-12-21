@@ -1,4 +1,6 @@
-# MagicSwitch 0.5.3 r4 · Root Probe
+# MagicSwitch 0.5.4 Session Lab
+
+[0.5.4 Session Lab](docs/SESSION.md) проверяет UID службы Android. Менеджер Debian без PID namespace работает только на отдельном ARM64-стенде QEMU. APK не запускает гостя на телефоне.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

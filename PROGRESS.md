@@ -1,5 +1,7 @@
 # После 0.5.3 r4 · испытания без гостя
 
+0.5.4 — [Session Lab](docs/SESSION.md). Пять сценариев в Debian ARM64 QEMU прошли с ELF из APK. Android-пакет проверяет только UID службы. Linux-стенд не доказывает совместимость MagicOS.
+
 [Релиз](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) проверен после скачивания. Код APK после публикации не менялся. На отдельном AOSP Android 15 ARM64 r02 успешно выполнены [диагностика](docs/results/probe-053r4-arm64.txt), [три серии по десять сценариев](docs/results/supervision-arm64.txt) и [лимиты ресурсов](docs/results/resources-arm64.txt). Штатный su 0 запускал помощник отдельно от Activity. Итог BLOCKED по PID и IPC совпал с [Linux CI](https://github.com/timosid/MagicSwitch/actions/runs/50804206181). На Windows потребовался -singlestep. При загрузке встречались ANR системных приложений. На x86_64 дополнительно проверены [отмена и отказ su](docs/results/probe-dialog-053r4-x86_64.txt).
 
 После потери двух наблюдателей остались два потомка, их убрал внешний стенд. Строгий профиль не ослаблять. Ограничение FSIZE не заменяет квоту /home. На основном телефоне дерево процессов и лимиты не тестировались.

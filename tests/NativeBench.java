@@ -4,9 +4,11 @@ import java.nio.file.*;
 
 public class NativeBench {
     public static void main(String[] args)throws Exception{
-        try(OutputStream out=new BufferedOutputStream(new FileOutputStream("out/native-initrd"))){
+        boolean session=args.length==1&&args[0].equals("session");
+        try(OutputStream out=new BufferedOutputStream(new FileOutputStream(session?"out/session/ram":"out/native-initrd"))){
             Bench b=new Bench(out);
-            b.add("init",b.seq++,0100755,1,Files.readAllBytes(Paths.get("out/native-test")));
+            b.add("init",b.seq++,0100755,1,Files.readAllBytes(Paths.get(session?"out/session/init":"out/native-test")));
+            if(session)b.add("ms-ram-bench",b.seq++,0100400,1,new byte[0]);
             String root="";
             for(String part:"data/user/0/org.magicswitch/files/linux-0".split("/")){
                 if(part.equals("org.magicswitch"))b.uid=10148;

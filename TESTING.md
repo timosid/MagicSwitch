@@ -1,5 +1,7 @@
 # Тестирование
 
+Для 0.5.4 запустите ./scripts/session-test.ps1 -Apk out/session-unsigned.apk после сборки. Пять сценариев и ограничения описаны в [SESSION](docs/SESSION.md).
+
 Все команды выполняются в PowerShell 7 из корня проекта. Подробные требования в [BUILD.md](BUILD.md).
 
 ## 0.5.3 r4 · Root Probe без гостя

@@ -25,6 +25,7 @@ jobs:
       - run: ./scripts/supervision-test.ps1 -BuildOnly
       - run: ./scripts/supervision-test.ps1 -BuildOnly -Resources
       - run: ./scripts/build-probe.ps1
+      - run: ./scripts/build-session.ps1
       - run: ./scripts/build-inspect.ps1
       - run: ./scripts/build-lab.ps1
       - run: ./build.ps1

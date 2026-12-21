@@ -1,5 +1,7 @@
 # Сборка
 
+0.5.4 Session Lab собирается командой ./scripts/build-session.ps1 в PowerShell 7. Для -Sign укажите MS_SESSION_KEY и MS_SESSION_PASSWORD. Требования и проверка байтов приведены в [SESSION](docs/SESSION.md).
+
 ## Отдельная диагностика 0.5.3 r4
 
 Windows, PowerShell 7, JDK 17, Python 3.10+, platforms/android-35, build-tools/35.0.0 и NDK 27.2.12479018. Задайте ANDROID_HOME или используйте .local/sdk. Без параметров сборка создаёт out/probe-unsigned.apk, включает обе ABI и проверяет состав манифеста, DEX и импорты ELF. Чтение /proc/config.gz использует системную libz. Образы гостя не нужны.

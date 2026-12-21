@@ -1,0 +1,6 @@
+SESSION_PASS stop debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_PASS controller_crash debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_PASS lost_control debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_PASS bad_exec populated=0
+SESSION_PASS stop debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_BENCH_PASS
