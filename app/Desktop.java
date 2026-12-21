@@ -34,11 +34,17 @@ public final class Desktop extends Activity {
     public void onCreate(Bundle b){
         super.onCreate(b);
         xfce="org.magicswitch.local".equals(getPackageName())&&getIntent().getBooleanExtra("xfce",false);
-        if(xfce){W=800;H=480;}
+        if(xfce){
+            android.util.DisplayMetrics m=getResources().getDisplayMetrics();
+            H=480;
+            W=Math.max(800,Math.min(1080,Math.round(120f*Math.max(m.widthPixels,m.heightPixels)
+                    /Math.min(m.widthPixels,m.heightPixels))*4));
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
         LinearLayout page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);page.setFitsSystemWindows(true);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(12),dp(32),dp(12),dp(36));
-        TextView title=new TextView(this);title.setText(xfce?"XFCE   /   800 × 480":"Weston   /   480 × 320");title.setTextSize(22);
+        TextView title=new TextView(this);title.setText(xfce?"XFCE   /   "+W+" × 480":"Weston   /   480 × 320");title.setTextSize(22);
         title.setTextColor(Color.WHITE);page.addView(title);
         status=new TextView(this);status.setTextColor(0xff80efd5);status.setTextSize(14);status.setMaxLines(3);
         status.setText("Debian · Pixman · "+(GuestSession.bench()?"AVD x86_64":"ARM64"));
@@ -66,7 +72,29 @@ public final class Desktop extends Activity {
                     android.content.Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(android.content.Intent.CATEGORY_OPENABLE),5)));
             }
         }catch(IOException e){note(e.toString());}
-        page.addView(toggle);setContentView(page);
+        page.addView(toggle);
+        if(!xfce){setContentView(page);}
+        else {
+            page.setPadding(dp(12),dp(8),dp(12),dp(8));
+            FrameLayout root=new FrameLayout(this);
+            root.addView(page);
+            Button expand=button("⛶",()->{
+                boolean full=toggle.getVisibility()==View.VISIBLE;
+                for(View control:new View[]{title,status,bar,toggle})
+                    control.setVisibility(full?View.GONE:View.VISIBLE);
+                int pad=full?0:dp(8);
+                page.setPadding(pad,pad,pad,pad);
+                page.setFitsSystemWindows(!full);
+                getWindow().getDecorView().setSystemUiVisibility(full?
+                    View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY:View.SYSTEM_UI_FLAG_VISIBLE);
+                page.requestApplyInsets();
+            });
+            expand.setContentDescription("Полный экран / Панель управления");
+            expand.setAlpha(.65f);
+            root.addView(expand,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END|Gravity.CENTER_VERTICAL));
+            setContentView(root);
+        }
     }
     protected void onActivityResult(int request,int result,android.content.Intent data){
         super.onActivityResult(request,result,data);
@@ -177,7 +205,7 @@ public final class Desktop extends Activity {
                     String lib=getApplicationInfo().nativeLibraryDir;
                     if(!lib.matches("/data/app/[a-zA-Z0-9_./=+~-]+"))throw new IOException("Путь к помощнику");
                     note("Ожидание разрешения su…");
-                    launcher=new ProcessBuilder("su","-c","exec "+lib+(xfce?"/libmsdesktop.so":"/libmsgui.so")).redirectErrorStream(true).start();
+                    launcher=new ProcessBuilder("su","-c","exec "+(xfce?"env MS_WIDTH="+W+" ":"")+lib+(xfce?"/libmsdesktop.so":"/libmsgui.so")).redirectErrorStream(true).start();
                     from=launcher.getInputStream();to=launcher.getOutputStream();
                 }
                 if(cancelled)return;
@@ -201,7 +229,7 @@ public final class Desktop extends Activity {
                     int diff=0;
                     for(int i=0;i<pixels.length;i++){pixels[i]|=0xff000000;if(pixels[i]!=pixels[0])diff++;}
                     bmp.setPixels(pixels,0,W,0,0,W,H);
-                    Canvas c=screen.getHolder().lockCanvas();
+                    Canvas c=xfce?screen.getHolder().lockHardwareCanvas():screen.getHolder().lockCanvas();
                     if(c!=null)try{
                         int w=Math.min(c.getWidth(),c.getHeight()*W/H),h=w*H/W;
                         int x=(c.getWidth()-w)/2,y=(c.getHeight()-h)/2;
@@ -210,7 +238,7 @@ public final class Desktop extends Activity {
                     }finally{screen.getHolder().unlockCanvasAndPost(c);}
                     if(c!=null){
                         frames++;sequence=serial;colors=diff;
-                        note("Weston · кадр "+frames+"   /   ввод "+serial);
+                        note("Weston "+(c.isHardwareAccelerated()?"HW":"SW")+" · кадр "+frames+"   /   ввод "+serial);
                     }
                     byte[] e=events.poll(120,TimeUnit.MILLISECONDS);
                     while(e!=null){to.write(e);e=events.poll();}

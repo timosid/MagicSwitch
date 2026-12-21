@@ -1,4 +1,10 @@
 """Exercise the actual Android helper, its filter and graphics protocol on isolated ARM64."""
+import sys
+wide="--wide" in sys.argv
+width,height=(1060,480) if wide else (480,320)
+dx,dy=(width-480)//2,(height-320)//2
+if wide and ("--panel" in sys.argv or "--ramfb" in sys.argv):
+    raise ValueError("fixed-size output")
 import gzip,struct,os,zipfile,io
 from pathlib import Path
 import subprocess,threading,hashlib
@@ -32,7 +38,12 @@ with open("out/gui-initrd","wb") as out:
             n=int.from_bytes(arc.read(2),'big')
             name=base+arc.read(n).decode()
             directory(name.rpartition('/')[0])
-            entry(name,0o100755,arc.read(int.from_bytes(arc.read(4),'big')),10148)
+            data=arc.read(int.from_bytes(arc.read(4),'big'))
+            if wide and name==base+'surface.so':
+                data=Path('out/desktop.so').read_bytes()
+            if wide and name==base+'launch':
+                data=data.replace(b'--width=480 --height=320',b'--width=1060 --height=480')
+            entry(name,0o100755,data,10148)
     entry("TRAILER!!!",0)
 kernel=Path(".local/linux")
 if hashlib.sha256(kernel.read_bytes()).hexdigest()!="0c57da85c644612106cba32d3528151c73b752ad72eb0f20b898f677406e5e65":raise ValueError("kernel")
@@ -54,21 +65,21 @@ with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=
         for line in vm.stdout:
             print(line.decode(errors="replace").strip(),flush=True)
             if line.startswith(b'MS05F '):
-                frame=vm.stdout.read(480*320*4)
-                im=Image.frombytes("RGB",(480,320),frame,"raw","BGRX")
+                frame=vm.stdout.read(width*height*4)
+                im=Image.frombytes("RGB",(width,height),frame,"raw","BGRX")
                 im.save("out/gui-%d.png"%len(shots))
                 if display:display.present(frame,len(shots))
                 shots.append(im)
                 if len(shots)==4:break
                 time.sleep(4)
                 if len(shots)==2:
-                    for m in [(1,1,125,175),(1,2,125,175),(2,30,1,0),(2,30,0,0)]:
+                    for m in [(1,1,125+dx,175+dy),(1,2,125+dx,175+dy),(2,30,1,0),(2,30,0,0)]:
                         vm.stdin.write(struct.pack('>BBHHH',*m,0));vm.stdin.flush()
                         time.sleep(.15)
                 vm.stdin.write(bytes([3])+bytes(7));vm.stdin.flush()
         else:raise SystemExit("No complete output")
         def ink(im):
-            return sum(im.getpixel((x,y))[0]<175 for x in range(120,206) for y in range(155,195))
+            return sum(im.getpixel((x+dx,y+dy))[0]<175 for x in range(120,206) for y in range(155,195))
         before,after=ink(shots[1]),ink(shots[-1])
         print("Editor ink pixels",before,after)
         if after<=before+25 or line.strip()!=b"MS05F 4":

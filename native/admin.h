@@ -121,8 +121,13 @@ static void guest(uid_t uid,pid_t parent){
     CHECK(restrict_calls());
 #ifdef MS_DESKTOP
     REQUIRE(socket(AF_INET,SOCK_STREAM,0)<0&&errno==ENOSYS);
+    const char *requested=getenv("MS_WIDTH");
+    long width=requested?strtol(requested,NULL,10):800;
+    REQUIRE(width>=800 && width<=1080 && width%4==0);
+    char mode[32];
+    snprintf(mode,sizeof(mode),"MS_WIDTH=%ld",width);
     char *args[]={"/bin/dash","/run/desktop.sh",NULL};
-    char *env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","HOME=/root","LANG=C.UTF-8","USER=root","LOGNAME=root",NULL};
+    char *env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","HOME=/root","LANG=C.UTF-8","USER=root","LOGNAME=root",mode,NULL};
 #else
     REQUIRE(socket(AF_UNIX,SOCK_STREAM,0)<0&&errno==EAFNOSUPPORT);
     REQUIRE(kill(getpid(),0)<0&&errno==ENOSYS);

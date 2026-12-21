@@ -1,3 +1,7 @@
+## Local 0.6.2
+
+Сборка как для 0.6.1. Проверка через python tests/local_apk.py out/MagicSwitch-Local-0.6.2.apk.
+
 # Сборка
 
 0.6.1. ./scripts/build-local.ps1 -Sign с MS_SESSION_KEY и MS_SESSION_PASSWORD создаёт out/MagicSwitch-Local-0.6.1.apk. Используются заголовки Weston из scripts/graphics.ps1. Сценарий и модуль 800×480 встраиваются scripts/embed-desktop.py.

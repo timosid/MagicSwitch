@@ -24,7 +24,7 @@ foreach($name in 'guest','gui','admin','desktop'){
     RunTool "$ndk/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe" --target=aarch64-linux-android29 -Iout -std=c17 -O2 -Wall -Wextra -Werror -fPIE -pie "-Wl,-z,max-page-size=16384,-z,now,-z,relro" @flags $source -o "$lib/libms$name.so"
 }
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir lib
-$apk="out/MagicSwitch-Local-0.6.1.apk"
+$apk="out/MagicSwitch-Local-0.6.2.apk"
 RunTool "$b/zipalign.exe" -P 16 -f 4 "$dir/base.apk" "$dir/aligned.apk"
 if($Sign){
     if(!$env:MS_SESSION_KEY -or !$env:MS_SESSION_PASSWORD){throw "Missing signing key or password"}

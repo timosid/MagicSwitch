@@ -7,7 +7,7 @@
 #include "backend.h"
 
 #ifdef MS_XFCE
-#define W 800
+static int W=800;
 #define H 480
 #else
 #define W 480
@@ -18,7 +18,7 @@ static struct weston_output *output;
 static struct wl_listener frame;
 static unsigned char packet[8];
 static size_t used;
-static uint32_t pixels[W*H];
+static uint32_t pixels[1080*H];
 static unsigned sequence;
 static bool pending;
 
@@ -39,7 +39,7 @@ static void capture(struct wl_listener *listener,void *data){
     char header[64];
     int n=snprintf(header,sizeof(header),"\nMS05F %u\n",sequence);
     send_all(header,n);
-    send_all(pixels,sizeof(pixels));
+    send_all(pixels,W*H*sizeof(*pixels));
     pending=false;
 }
 static void input(void){
@@ -74,6 +74,10 @@ WL_EXPORT int wet_module_init(struct weston_compositor *c,int *argc,char **argv)
     (void)argc;(void)argv;
     if(wl_list_empty(&c->output_list))return -1;
     output=wl_container_of(c->output_list.next,output,link);
+#ifdef MS_XFCE
+    if(output->width<800 || output->width>1080 || output->width%4)return -1;
+    W=output->width;
+#endif
     if(output->width!=W || output->height!=H)return -1;
     weston_seat_init(&seat,c,"magicswitch");
     if(weston_seat_init_pointer(&seat)<0 || weston_seat_init_keyboard(&seat,NULL)<0)return -1;

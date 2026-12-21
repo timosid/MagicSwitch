@@ -1,3 +1,7 @@
+## 0.6.2
+
+После scripts/build-local.ps1 и build.ps1 выполнить python scripts/gui-test.py и затем python scripts/gui-test.py --wide. Оба используют один initrd последовательно. Требуются четыре события и изменение текста. В широком тесте применён out/desktop.so в минимальном Weston, без XFCE.
+
 # Тестирование
 
 0.6.1. Проверка Local через python tests/local_apk.py out/local-unsigned.apk. Ручная проверка XFCE на выделенном ARM64 по docs/XFCE061.md. Не путать с отдельным графическим тестом 480×320.
