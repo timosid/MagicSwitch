@@ -15,7 +15,7 @@ RunTool "$b/aapt2.exe" link -I $a --manifest app/session/AndroidManifest.xml -o 
 New-Item -ItemType Directory "$dir/assets" | Out-Null
 Copy-Item out/session/init "$dir/assets/session-init-arm64"
 RunTool jar uf "$dir/base.apk" -C $dir classes.dex -C $dir assets
-$apk="out/MagicSwitch-SessionLab-0.5.5.apk"
+$apk="out/MagicSwitch-SessionLab-0.5.6.apk"
 RunTool "$b/zipalign.exe" -P 16 -f 4 "$dir/base.apk" "$dir/aligned.apk"
 if($Sign){
     if(!$env:MS_SESSION_KEY -or !$env:MS_SESSION_PASSWORD){throw "Missing signing key or password"}

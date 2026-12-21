@@ -57,15 +57,49 @@ static int reap(pid_t p){
     kill(p,SIGKILL);
     return -1;
 }
+#define CPU "/devcpu/session"
+#define FRZ "/frz/session"
+static int legacy;
+
+// Only for disposable VM-owned leaves. Open pidfds after freezing and
+// recheck membership before signalling. Never signal a numeric PID.
+static int members(int terminate){
+    FILE *f=fopen(FRZ "/cgroup.procs","r");
+    MUST(f);
+    int pid,n=0;
+    while(fscanf(f,"%d",&pid)==1){
+        MUST(pid>1&&pid!=getpid()&&++n<=3);
+        if(!terminate)continue;
+        int fd=syscall(__NR_pidfd_open,pid,0);
+        MUST(fd>=0);
+        char path[64];
+        snprintf(path,sizeof(path),"/proc/%d/cgroup",pid);
+        MUST(contains(path,":freezer:/session\n"));
+        MUST(syscall(__NR_pidfd_send_signal,fd,SIGKILL,NULL,0)==0);
+        close(fd);
+    }
+    MUST(feof(f)&&fclose(f)==0);
+    return n;
+}
+static void freeze_kill(void){
+    put(FRZ "/freezer.state","FROZEN");
+    for(int i=0;i<200&&!contains(FRZ "/freezer.state","FROZEN");i++)usleep(10000);
+    MUST(contains(FRZ "/freezer.state","FROZEN"));
+    int n=members(1);
+    put(FRZ "/freezer.state","THAWED");
+    printf("V1 frozen_pidfds=%d\n",n);
+}
 static int empty(void){
     int collected=0;
+    if(legacy)freeze_kill();
     // A trusted bootstrap may still be joining after its manager dies.
     for(int i=0;i<500;i++){
-        put(CG "/cgroup.kill","1");
+        if(!legacy)put(CG "/cgroup.kill","1");
         int s;
         pid_t p;
         do{p=waitpid(-1,&s,WNOHANG);if(p>0)collected++;}while(p>0);
-        if(p<0&&errno==ECHILD&&contains(CG "/cgroup.events","populated 0\n")){
+        if(p<0&&errno==ECHILD&&(legacy?members(0)==0:contains(CG "/cgroup.events","populated 0\n"))){
+            if(legacy)MUST(!rmdir(FRZ)&&!rmdir(CPU));
             MUST(rmdir(CG)==0);
             return collected;
         }
@@ -75,7 +109,13 @@ static int empty(void){
 }
 static void sandbox(int ready,int input,char *const args[],int uid_limit){
     put(CG "/cgroup.procs","0");
-    MUST(contains("/proc/self/cgroup","0::/session\n"));
+    if(legacy){
+        put(CPU "/cgroup.procs","0");
+        put(FRZ "/cgroup.procs","0");
+        MUST(contains("/proc/self/cgroup",":freezer:/session\n"));
+        MUST(contains("/proc/self/cgroup",":memory:/session\n"));
+        MUST(contains("/proc/self/cgroup",":cpu:/session\n"));
+    }else MUST(contains("/proc/self/cgroup","0::/session\n"));
     MUST(unshare(CLONE_NEWNS|CLONE_NEWNET|CLONE_NEWUTS)==0);
     MUST(mount(NULL,"/",NULL,MS_REC|MS_PRIVATE,NULL)==0);
     MUST(chdir(ROOT)==0&&mount(".",".",NULL,MS_BIND,NULL)==0&&chdir(ROOT)==0);
@@ -151,13 +191,22 @@ enum operation { UID_LIMIT, CPU_LOAD, RAM_LOAD, ROOT_LOST, STOP, CRASH, LOST_CON
 static void session(enum operation op,char *const args[]){
     MUST(mkdir(CG,0700)==0);
     int by_uid=op==UID_LIMIT||op==CPU_LOAD||op==RAM_LOAD||op==ROOT_LOST;
-    if(by_uid)MUST(access(CG "/pids.max",F_OK)<0&&errno==ENOENT);
-    else limit(CG "/pids.max","8\n");
-    limit(CG "/memory.max","100663296\n");
-    limit(CG "/memory.swap.max","0\n");
-    limit(CG "/cpu.max","50000 100000\n");
-    limit(CG "/memory.oom.group","1\n");
-    put(CG "/cgroup.kill","1"); // require support before fork
+    if(legacy){
+        by_uid=1;
+        MUST(!mkdir(CPU,0700)&&!mkdir(FRZ,0700));
+        limit(CG "/memory.limit_in_bytes","100663296\n");
+        limit(CPU "/cpu.shares","512\n");
+        // Emulate ALI-NX1: shares only, no hard CPU quota.
+        limit(CG "/memory.memsw.limit_in_bytes","100663296\n");
+    }else{
+        if(by_uid)MUST(access(CG "/pids.max",F_OK)<0&&errno==ENOENT);
+        else limit(CG "/pids.max","8\n");
+        limit(CG "/memory.max","100663296\n");
+        limit(CG "/memory.swap.max","0\n");
+        limit(CG "/cpu.max","50000 100000\n");
+        limit(CG "/memory.oom.group","1\n");
+        put(CG "/cgroup.kill","1"); // require support before fork
+    }
     int ready[2],input[2],command[2];
     MUST(!pipe2(command,O_CLOEXEC));
     MUST(!pipe2(ready,O_CLOEXEC)&&!pipe2(input,O_CLOEXEC));
@@ -200,6 +249,29 @@ static void session(enum operation op,char *const args[]){
     close(gate[1]);
     char buf[128]={0};
     int ok=poll(&fd,1,15000)==1&&read(ready[0],buf,sizeof(buf)-1)>0&&!strcmp(buf,"DEBIAN_READY\n");
+    if(legacy&&op==RAM_LOAD){
+        MUST(ok);
+        for(int i=0;i<1200&&members(0);i++)usleep(10000);
+        int st=reap(guard);
+        MUST(WIFEXITED(st)&&WEXITSTATUS(st)==3&&members(0)==0);
+        MUST(metric(CG "/memory.oom_control","oom_kill")>0);
+        MUST(!matches(CG "/memory.failcnt","0\n",1)||!matches(CG "/memory.memsw.failcnt","0\n",1));
+        close(input[1]);close(command[1]);close(ready[0]);
+        MUST(empty()>=1);
+        puts("SESSION_PASS legacy_ram oom=1 memory_memsw=96MiB populated=0");
+        return;
+    }
+    if(legacy){
+        usleep(300000);
+        MUST(ok&&members(0)==3);
+        if(op==MANAGER_CRASH)raise(SIGKILL);
+        MUST(write(command[1],"S",1)==1);
+        int st=reap(guard);
+        MUST(st==0&&empty()>=1);
+        close(input[1]);close(command[1]);close(ready[0]);
+        puts("SESSION_PASS legacy_stop memory=96MiB shares=512 nproc=3 populated=0");
+        return;
+    }
     if(ok&&op==UID_LIMIT){
         MUST(contains(CG "/cgroup.events","populated 1\n"));
         MUST(write(command[1],"S",1)==1);
@@ -340,11 +412,21 @@ int main(void){
     signal(SIGPIPE,SIG_IGN);
     setvbuf(stdout,NULL,_IONBF,0);
     MUST(!mkdir("/proc",0755)&&!mount("proc","/proc","proc",0,NULL));
-    MUST(!mkdir("/cg",0755)&&!mount("none","/cg","cgroup2",0,NULL));
-    MUST(contains("/cg/cgroup.controllers","memory")&&contains("/cg/cgroup.controllers","cpu"));
-    int pids=contains("/cg/cgroup.controllers","pids");
-    put("/cg/cgroup.subtree_control",pids?"+cpu +memory +pids":"+cpu +memory");
-    puts(pids?"PROFILE pids=available":"PROFILE pids=absent");
+    legacy=contains("/proc/cmdline","ms.legacy=1");
+    int pids=0;
+    if(legacy){
+        MUST(!mkdir("/cg",0755)&&!mount("none","/cg","cgroup",0,"memory"));
+        MUST(!mkdir("/devcpu",0755)&&!mount("none","/devcpu","cgroup",0,"cpu"));
+        MUST(!mkdir("/frz",0755)&&!mount("none","/frz","cgroup",0,"freezer"));
+        MUST(!mkdir("/unified",0755)&&!mount("none","/unified","cgroup2",0,NULL));
+        puts("PROFILE hybrid");
+    }else{
+        MUST(!mkdir("/cg",0755)&&!mount("none","/cg","cgroup2",0,NULL));
+        MUST(contains("/cg/cgroup.controllers","memory")&&contains("/cg/cgroup.controllers","cpu"));
+        pids=contains("/cg/cgroup.controllers","pids");
+        put("/cg/cgroup.subtree_control",pids?"+cpu +memory +pids":"+cpu +memory");
+        puts(pids?"PROFILE pids=available":"PROFILE pids=absent");
+    }
     static char *bench_args[]={"/bin/dash","-ec",
       "test $(id -u) = 41001 && test $(id -g) = 41001 || exit 2\n"
       "test ! -e /data && test ! -e /proc/self && test ! -e /proc/1 && test ! -e /dev/block || exit 3\n"
@@ -358,8 +440,15 @@ int main(void){
     MUST(watchdog>=0);
     if(!watchdog){
         subreaper();
-        char *cpu[]={"/bin/dash","-ec","echo DEBIAN_READY; while :; do :; done",NULL};
         char *ram[]={"/bin/dash","-ec","echo DEBIAN_READY; x=0123456789; while :; do x=$x$x; done",NULL};
+        if(legacy){
+            supervise(RAM_LOAD,ram);
+            supervise(STOP,bench_args);
+            supervise(MANAGER_CRASH,bench_args);
+            supervise(STOP,bench_args);
+            _exit(0);
+        }
+        char *cpu[]={"/bin/dash","-ec","echo DEBIAN_READY; while :; do :; done",NULL};
         if(pids){
             supervise(STOP,bench_args);
             supervise(CRASH,bench_args);

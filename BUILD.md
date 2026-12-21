@@ -1,5 +1,7 @@
 # Сборка
 
+0.5.6. Сборка ./scripts/build-session.ps1 -Sign. Для первого из трёх стендовых запусков добавьте .local/linux-v1 по docs/SESSION.md.
+
 В текущей ветке подписанный Session Lab собирается как out/MagicSwitch-SessionLab-0.5.5.apk. Для воспроизведения 0.5.4 используйте тег v0.5.4.
 
 0.5.4 Session Lab собирается командой ./scripts/build-session.ps1 в PowerShell 7. Для -Sign укажите MS_SESSION_KEY и MS_SESSION_PASSWORD. Требования и проверка байтов приведены в [SESSION](docs/SESSION.md).

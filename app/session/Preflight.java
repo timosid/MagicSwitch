@@ -11,8 +11,14 @@ final class Preflight {
         "c=''; if [ -r /sys/fs/cgroup/cgroup.controllers ]; then " +
         "read -r c < /sys/fs/cgroup/cgroup.controllers; fi; " +
         "for k in cpu memory pids; do case \" $c \" in *\" $k \"*) echo yes;; *) echo unknown;; esac; done; " +
-        "for f in /dev/cpuctl/tasks /dev/memcg/tasks /sys/fs/cgroup/cgroup.controllers; do " +
+        "for f in /dev/cpuctl/tasks /dev/memcg/tasks /sys/fs/cgroup/cgroup.controllers " +
+        "/dev/cpuctl/cpu.shares /dev/cpuctl/cpu.cfs_quota_us /dev/memcg/memory.limit_in_bytes " +
+        "/dev/memcg/memory.memsw.limit_in_bytes /dev/frz/cgroup.procs " +
+        "/dev/dri/card0 /dev/dri/renderD128 /dev/kgsl-3d0; do " +
         "if [ -r \"$f\" ]; then echo yes; else echo unknown; fi; done; " +
+        "if grep -qx connected /sys/class/drm/card0-DSI-1/status 2>/dev/null; then echo yes; else echo unknown; fi; " +
+        "if grep -q 'android.hardware.graphics.composer' /vendor/etc/vintf/manifest*.xml " +
+        "/vendor/etc/vintf/manifest/*.xml 2>/dev/null; then echo yes; else echo unknown; fi; " +
         "id -u";
     private volatile Process child;
     private volatile boolean cancelled;
@@ -51,16 +57,21 @@ final class Preflight {
 
     static String parse(String raw) {
         String[] f=raw.split("\n",-1);
-        if(f.length!=9||!f[8].isEmpty())return "UNKNOWN";
+        if(f.length!=19||!f[18].isEmpty())return "UNKNOWN";
         if(!"0".equals(f[0]))return "NO_ROOT";
-        if(!"0".equals(f[7]))return "ROOT_LOST";
-        for(int i=1;i<=6;i++)
+        if(!"0".equals(f[17]))return "ROOT_LOST";
+        for(int i=1;i<=16;i++)
             if(!f[i].equals("yes")&&!f[i].equals("unknown"))return "UNKNOWN";
         boolean resources="yes".equals(f[6])&&"yes".equals(f[1])&&"yes".equals(f[2]);
         String route=!resources?"CPU/RAM v2 не подтверждены":
             "yes".equals(f[3])?"Профиль cgroup v2":"Для RLIMIT_NPROC нужен выделенный UID";
+        if(f[4].equals("yes")&&f[5].equals("yes")&&f[6].equals("yes"))
+            route="Видны v1 и v2. Проверить делегирование";
         return "UID 0 только во время проверки\ncgroup v2  "+f[6]+"\nCPU  "+f[1]+"   RAM  "+f[2]+"   PID  "+f[3]+
             "\n/dev/cpuctl  "+f[4]+"   /dev/memcg  "+f[5]+"\n"+
+            "v1 shares  "+f[7]+"   квота CPU  "+f[8]+"\nRAM  "+f[9]+"   RAM+swap  "+f[10]+"   freezer  "+f[11]+"\n"+
+            "DRM card0  "+f[12]+"   renderD128  "+f[13]+"\nKGSL  "+f[14]+"   DSI  "+f[15]+"   HWC (VINTF)  "+f[16]+"\n"+
+            "Независимый вывод не проверен\n"+
             route+"\nДелегирование и cgroup.kill не проверены"+
             "\nСтарт заблокирован";
     }

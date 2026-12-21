@@ -1,0 +1,33 @@
+PROFILE hybrid
+V1 frozen_pidfds=0
+SESSION_PASS legacy_ram oom=1 memory_memsw=96MiB populated=0
+V1 frozen_pidfds=3
+SESSION_PASS legacy_stop memory=96MiB shares=512 nproc=3 populated=0
+V1 frozen_pidfds=2
+SESSION_PASS manager_crash adopted=4 populated=0
+V1 frozen_pidfds=3
+SESSION_PASS legacy_stop memory=96MiB shares=512 nproc=3 populated=0
+SESSION_BENCH_PASS
+PROFILE pids=available
+SESSION_PASS stop debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_PASS controller_crash debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_PASS lost_control debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+SESSION_PASS bad_exec populated=0
+SESSION_PASS early_crash adopted=2 populated=0
+SESSION_PASS manager_crash adopted=3 populated=0
+SESSION_PASS stop debian uid=41001 initial_members=3 pids=8->3 fork_denied=1 memory=96MiB swap=0 cpu=50% tmp=4MiB populated=0
+CPU wall_us=3018307 usage_us=1513463 throttled_periods=30
+SESSION_PASS cpu_load populated=0
+RAM max_events=35 oom_kill=2 oom_group_kill=1
+SESSION_PASS ram_load populated=0
+SESSION_PASS manager_root_lost populated=0
+SESSION_PASS uid_limit cg_pids=absent nproc=3 fourth=EAGAIN populated=0
+SESSION_BENCH_PASS
+PROFILE pids=absent
+CPU wall_us=3018571 usage_us=1515876 throttled_periods=30
+SESSION_PASS cpu_load populated=0
+RAM max_events=35 oom_kill=2 oom_group_kill=1
+SESSION_PASS ram_load populated=0
+SESSION_PASS manager_root_lost populated=0
+SESSION_PASS uid_limit cg_pids=absent nproc=3 fourth=EAGAIN populated=0
+SESSION_BENCH_PASS

@@ -1,6 +1,6 @@
-# MagicSwitch 0.5.5 Session Lab
+# MagicSwitch 0.5.6 Session Lab
 
-[0.5.5 Session Lab](docs/SESSION.md) проверяет UID службы и по запросу доступ su и cgroup. [Скачать APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.5). Debian запускается только на отдельном ARM64-стенде QEMU.
+[0.5.6 Session Lab](docs/SESSION.md) проверяет cgroup v1/v2, DRM, KGSL и декларацию HWC. [Скачать APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.6). Debian запускается только в QEMU.
 
 [Скачать диагностический APK](https://github.com/timosid/MagicSwitch/releases/tag/v0.5.3) · [Инструкция](docs/ROOT_PROBE.md) · [HONOR ALI-NX1](docs/HONOR_COMPATIBILITY.md) · [Тесты](TESTING.md)
 

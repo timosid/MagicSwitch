@@ -32,3 +32,11 @@ Root Probe 0.5.3 отличает совпадение версии ядра о�
 ## Почему ранее мог работать chroot
 
 [Вызов chroot](https://man7.org/linux/man-pages/man2/chroot.2.html) меняет корень для разрешения путей процесса. Создание [пространств PID и IPC](https://man7.org/linux/man-pages/man2/unshare.2.html) — самостоятельные операции. Возможен запуск с частным пространством монтирования и общими PID. Если не передавать гостю /proc хоста, часть программ теряет сведения о процессах. Это ограничение не создаёт PID namespace. Тест остановки дерева [проведён на AVD](SUPERVISION.md) и не снимает ограничений HONOR.
+
+## 0.5.6 · ALI-NX1
+
+Чтение через ADB с UID 0. Команда из Preflight и парсер проверены отдельно. Установка 0.5.6 и вызов su из этого APK на устройстве не выполнялись.
+
+- mountinfo показывает v1 cpu в /dev/cpuctl, memory в /dev/memcg, freezer в /dev/frz и v2 в /sys/fs/cgroup. Доступны для чтения memory.limit_in_bytes и memory.memsw.limit_in_bytes. CONFIG_CFS_BANDWIDTH отключён, присутствует cpu.shares. Гарантировать жёсткий процент CPU через этот интерфейс нельзя.
+- DRM card0 и renderD128 видны, DSI-1 connected и enabled, режимы 1200x2652x60cmd и 1200x2652x120cmd. Есть /dev/kgsl-3d0. VINTF объявляет android.hardware.graphics.composer 2.4 через hwbinder. Видимость узлов не доказывает возможность самостоятельного вывода, захвата DRM master или совместимость Turnip.
+- Проверены только файлы, конфигурация и метаданные. Без открытия GPU, modeset, изменения cgroup, вмешательства в SurfaceFlinger или запуска гостя. Права на делегирование, UID и надзор при потере временного root остаются неизвестными.
