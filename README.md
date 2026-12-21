@@ -1,3 +1,7 @@
+## [MagicSwitch Local 0.6.5](docs/DISPLAY065.md) · [Релиз](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.5)
+
+Android 15 · отдельный слой XFCE и канал ввода, пробный режим на 45 секунд, возврат в MagicOS. На HONOR графические службы Android остаются активны.
+
 ## [MagicSwitch Local 0.6.4](docs/DISPLAY064.md) · [Релиз](https://github.com/timosid/MagicSwitch/releases/tag/v0.6.4)
 
 Прямой DRM/KMS на стенде virtio-gpu. На HONOR доступен вывод через Android EGL и HWC. В сетевом режиме добавлен SOCKS5.

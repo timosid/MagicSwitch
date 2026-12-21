@@ -1,3 +1,7 @@
+## 0.6.5
+
+Сборка через scripts/build-local.ps1 с SDK 35. Проверка подписанного APK через python tests/local_apk.py out/MagicSwitch-Local-0.6.5.apk. Для проверки лабораторных пакетов после build.ps1 запустите python scripts/lab-pack.py. Для режима без XFCE восстановлен размер массива пикселей 480 × 320. Контрольные суммы исходных пакетов не менялись.
+
 ## 0.6.4
 
 Сборка Local через scripts/build-local.ps1 как для 0.6.3. Проверка через python tests/local_apk.py out/MagicSwitch-Local-0.6.4.apk. Диагностический native/kms.c собирается отдельно clang из NDK с --target=aarch64-linux-android29. Не включайте native/kms-vm.c в APK.

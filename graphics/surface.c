@@ -18,7 +18,11 @@ static struct weston_output *output;
 static struct wl_listener frame;
 static unsigned char packet[8];
 static size_t used;
+#ifdef MS_XFCE
 static uint32_t pixels[1080*H];
+#else
+static uint32_t pixels[W*H];
+#endif
 static unsigned sequence;
 static bool pending;
 

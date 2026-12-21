@@ -16,10 +16,27 @@ public final class XfceService extends Service {
     final Rect viewport=new Rect();
     WindowManager windows;
     FrameLayout root;
-    SurfaceView screen;
+    View screen;
+    DirectLayer layer;
+    volatile Surface target;
+    volatile long lastFrame;
+    long started;
+    boolean trial;
+    final Runnable guard=new Runnable(){
+        public void run(){
+            long now=SystemClock.elapsedRealtime(),last=lastFrame;
+            if(stopped)return;
+            if(ReturnPolicy.exit(now-started,last==0?-1:now-last,trial,
+                getSystemService(KeyguardManager.class).isKeyguardLocked(),
+                getSystemService(PowerManager.class).getCurrentThermalStatus())){
+                stopSelf();return;
+            }
+            ui.postDelayed(this,500);
+        }
+    };
     TextView label;
     int width;
-    volatile boolean stopped,ready;
+    volatile boolean stopped;
     volatile java.lang.Process process;
     volatile Tunnel tunnel;
     volatile int epoch;
@@ -30,17 +47,26 @@ public final class XfceService extends Service {
     };
     public IBinder onBind(Intent intent){return null;}
     public int onStartCommand(Intent intent,int flags,int id){
+        if(intent!=null&&"org.magicswitch.STOP".equals(intent.getAction())){
+            stopSelf();return START_NOT_STICKY;
+        }
         if(root!=null)return START_NOT_STICKY;
         if(intent==null||Main.busy||GuestSession.INSTANCE.active()||!Desktop.active.compareAndSet(false,true)){
             stopSelf();return START_NOT_STICKY;
         }
         try{
+            started=SystemClock.elapsedRealtime();
+            trial=intent.getBooleanExtra("trial",false);
             width=intent.getIntExtra("width",800);
             if(width<800||width>1080||width%4!=0)throw new IOException("width");
             NotificationManager nm=getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("xfce","XFCE",NotificationManager.IMPORTANCE_LOW));
+            PendingIntent exit=PendingIntent.getService(this,65,new Intent(this,XfceService.class)
+                .setAction("org.magicswitch.STOP"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             startForeground(63,new Notification.Builder(this,"xfce").setContentTitle("MagicSwitch · XFCE")
-                .setContentText("Debian · HTTPS proxy").setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build());
+                .setContentText("Debian · SOCKS5 + HTTPS")
+                .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,"Остановить XFCE",exit).build())
+                .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).build());
             if(getSystemService(KeyguardManager.class).isKeyguardLocked())throw new IOException("locked");
             registerReceiver(screenOff,new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
             registered=true;
@@ -53,17 +79,25 @@ public final class XfceService extends Service {
             label.setText(" XFCE · запуск…");
             bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
             Button stop=new Button(this);
-            stop.setText("Стоп");
+            stop.setText("В MagicOS");
             stop.setOnClickListener(v->stopSelf());
             bar.addView(stop);
 
-            screen=new SurfaceView(this);
-            screen.getHolder().addCallback(new SurfaceHolder.Callback(){
-                public void surfaceCreated(SurfaceHolder h){epoch++;}
-                public void surfaceChanged(SurfaceHolder h,int format,int w,int height){}
-                public void surfaceDestroyed(SurfaceHolder h){}
-            });
-            screen.setOnTouchListener((v,e)->touch(e));
+            if(Build.VERSION.SDK_INT>=35){
+                screen=new View(this);
+                screen.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                    if(r>l&&b>t)v.post(this::placeLayer);
+                });
+            }else{
+                SurfaceView legacy=new SurfaceView(this);
+                screen=legacy;
+                legacy.getHolder().addCallback(new SurfaceHolder.Callback(){
+                    public void surfaceCreated(SurfaceHolder h){epoch++;target=h.getSurface();}
+                    public void surfaceChanged(SurfaceHolder h,int format,int w,int height){}
+                    public void surfaceDestroyed(SurfaceHolder h){target=null;}
+                });
+                screen.setOnTouchListener((v,e)->touch(e));
+            }
             root.addView(screen,new FrameLayout.LayoutParams(-1,-1));
             root.addView(bar,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
             Button full=new Button(this);
@@ -72,6 +106,7 @@ public final class XfceService extends Service {
             full.setMinimumWidth(0);full.setMinWidth(0);full.setAlpha(.65f);
             int side=(int)(48*getResources().getDisplayMetrics().density);
             root.addView(full,new FrameLayout.LayoutParams(side,side,Gravity.END|Gravity.CENTER_VERTICAL));
+            if(Build.VERSION.SDK_INT>=35)((FrameLayout.LayoutParams)screen.getLayoutParams()).rightMargin=side;
             full.setOnClickListener(v->{
                 boolean hide=bar.getVisibility()==View.VISIBLE;
                 bar.setVisibility(hide?View.GONE:View.VISIBLE);
@@ -94,15 +129,32 @@ public final class XfceService extends Service {
             bar.setBackgroundColor(Color.BLACK);
             bar.setPadding(0,(int)(32*getResources().getDisplayMetrics().density),0,0);
             windows.addView(root,p);
-            ui.postDelayed(()->{if(!ready)stopSelf();},60000);
+            ui.post(guard);
             new Thread(this::run,"xfce-service").start();
         }catch(Exception e){Desktop.active.set(false);android.util.Log.e("MSDisplay","start",e);stopSelf();}
         return START_NOT_STICKY;
     }
+    void placeLayer(){
+        if(stopped||!screen.isAttachedToWindow()||screen.getWidth()<1||screen.getHeight()<1)return;
+        try{
+            if(layer==null)layer=new DirectLayer(windows,root,width,event->
+                event instanceof MotionEvent&&event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)&&touch((MotionEvent)event));
+            layer.place(screen);
+            target=layer.surface();
+        }catch(RuntimeException e){
+            android.util.Log.e("MSDisplay","layer",e);
+            stopSelf();
+        }
+    }
+    int pointer=-1;
     boolean touch(MotionEvent e){
         int a=e.getActionMasked();
-        if(a>3)return true;
-        int x=(int)e.getX(),y=(int)e.getY();
+        if(a==MotionEvent.ACTION_DOWN)pointer=e.getPointerId(0);
+        if(a==MotionEvent.ACTION_POINTER_UP&&e.getPointerId(e.getActionIndex())==pointer)a=MotionEvent.ACTION_UP;
+        if(a>3||pointer<0)return true;
+        int index=e.findPointerIndex(pointer);
+        if(index<0){a=MotionEvent.ACTION_CANCEL;index=0;}
+        int x=(int)e.getX(index),y=(int)e.getY(index);
         synchronized(viewport){
             if(viewport.isEmpty()||(!pressed&&!viewport.contains(x,y)))return true;
             x=Math.max(0,Math.min(width-1,(x-viewport.left)*width/viewport.width()));
@@ -110,7 +162,7 @@ public final class XfceService extends Service {
         }
         if(a==0)pressed=true;
         if(!pressed)return true;
-        if(a==1||a==3)pressed=false;
+        if(a==1||a==3){pressed=false;pointer=-1;}
         if((a!=2||input.size()<16)&&!input.offer(new byte[]{1,(byte)(a==0?1:a==2?0:2),(byte)(x>>8),(byte)x,(byte)(y>>8),(byte)y,0,0}))stopSelf();
         return true;
     }
@@ -140,15 +192,15 @@ public final class XfceService extends Service {
                 }
                 int serial=Integer.parseInt(line.substring(6));
                 in.readFully(raw);
-                Surface surface=screen.getHolder().getSurface();
-                if(surface.isValid()){
+                Surface surface=target;
+                if(surface!=null&&surface.isValid()){
                     gpu.present(surface,raw,viewport,epoch);
-                    ready=true;
+                    lastFrame=SystemClock.elapsedRealtime();
                     int count=++frames;
                     if(count%5==1){
                         Tunnel proxy=tunnel;
                         String net=proxy==null||proxy.stopped?"offline":"TCP × "+proxy.connections.get();
-                        String info=" "+gpu.renderer+" · "+net+" · "+count+" / "+serial;
+                        String info=(trial?" "+Math.max(0,45-(lastFrame-started)/1000)+" с · ":" ")+gpu.renderer+" · "+net+" · "+count+" / "+serial;
                         ui.post(()->label.setText(info));
                     }
                 }
@@ -178,6 +230,8 @@ public final class XfceService extends Service {
         stopped=true;
         if(registered)unregisterReceiver(screenOff);
         ui.removeCallbacksAndMessages(null);
+        target=null;
+        if(layer!=null)try{layer.close();}catch(RuntimeException e){android.util.Log.w("MSDisplay","release",e);}
         if(root!=null&&root.isAttachedToWindow())windows.removeViewImmediate(root);
         new Thread(this::closeSession).start();
         super.onDestroy();

@@ -62,16 +62,21 @@ public final class Desktop extends Activity {
         toggle=button("Запустить",()->{
             if(current!=null){current.stop();return;}
             AlertDialog.Builder dialog=new AlertDialog.Builder(this);
+            CheckBox trial=new CheckBox(this);
+            trial.setText("GPU + TCP · остановить через 45 с");
+            if(xfce)dialog.setView(trial);
             if(xfce)dialog.setNeutralButton("GPU + TCP",(d,w)->{
                 if(!android.provider.Settings.canDrawOverlays(this)){
                     startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
                     return;
                 }
-                startForegroundService(new android.content.Intent().setClassName(this,"org.magicswitch.XfceService").putExtra("width",W));
+                startForegroundService(new android.content.Intent().setClassName(this,"org.magicswitch.XfceService").putExtra("width",W).putExtra("trial",trial.isChecked()));
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_HOME));
                 finish();
             });
             dialog.setTitle(xfce?"Открыть XFCE в Debian?":"Открыть Weston?")
-            .setMessage(xfce?"Записываемый Debian UID 0. PID общие. «Запустить» без сети. «GPU + TCP» разрешает внешний TCP через SOCKS5 и HTTPS, проверку deb.debian.org и вывод поверх приложений. Сначала установите пакеты через APT. Остановка прерывает приложения.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
+            .setMessage(xfce?"Записываемый Debian UID 0. PID общие. «Запустить» без сети. «GPU + TCP» разрешает внешний TCP через SOCKS5 и HTTPS, проверку deb.debian.org и вывод поверх приложений. Сначала установите пакеты через APT. Остановка прерывает приложения. Перед сеансом GPU + TCP откроется домашний экран.": "Только на отдельном стенде с разрешённым root. PID и IPC общие с Android. Файлы графического сеанса временные.")
             .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->startDesktop()).show();
         });
         try{
